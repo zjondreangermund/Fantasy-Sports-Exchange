@@ -1,0 +1,117 @@
+name: Read-only current EPL portrait audit
+on:
+  push:
+    branches: [audit/current-player-portraits-20261129]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install --disable-pip-version-check Pillow
+      - name: Audit current roster and portrait content
+        shell: bash
+        run: |
+          python -u - <<'PY'
+          import concurrent.futures as cf, hashlib, io, json, re, time, unicodedata
+          from collections import Counter, defaultdict
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+          from urllib.error import HTTPError
+          from PIL import Image, ImageOps
+          ROOT=Path("client/public/portraits/cutouts")
+          manifest=json.loads((ROOT/"manifest.json").read_text())
+          def fetch(url):
+              for attempt in range(2):
+                  try:
+                      with urlopen(Request(url,headers={"User-Agent":"FantasyArena-ReadOnlyPortraitAudit/1.0","Accept":"*/*"}),timeout=12) as r:
+                          return r.read(3000000)
+                  except HTTPError as e:
+                      if e.code not in (429,500,502,503,504): raise
+                      if attempt: raise
+                  except (OSError,TimeoutError):
+                      if attempt: raise
+                  time.sleep(1)
+          directory=None
+          for host in ("https://playfantasyarena.com","https://fantasy-sports-exchange-production-d05c.up.railway.app"):
+              try:
+                  d=json.loads(fetch(host+"/api/leagues/premier-league/cutout-portrait-sources"))
+                  if d.get("provider")=="api-football" and len(d.get("players",[]))>=100:
+                      directory=d;break
+              except Exception as e: print("Directory read failed:",type(e).__name__,str(e)[:100])
+          if directory is None: raise RuntimeError("Current roster unavailable; refusing to infer totals from historical manifest.")
+          players={int(p["id"]):p for p in directory["players"]}
+          print("ROSTER",json.dumps({"season":directory["season"],"players":len(players),"clubs":len(set(p["team"] for p in players.values())),"manifest_accepted_current":sum(str(i) in manifest["players"] for i in players),"manifest_failed_current":sum(str(i) in manifest["failed"] for i in players),"manifest_accepted_outside_current":sum(int(i) not in players for i in manifest["players"]),"manifest_failed_outside_current":sum(int(i) not in players for i in manifest["failed"])}),flush=True)
+          def inspect(data):
+              with Image.open(io.BytesIO(data)) as im:
+                  im=ImageOps.exif_transpose(im).convert("RGBA")
+                  if min(im.size)<90: return {"state":"small","size":list(im.size)}
+                  # Normalize decoded pixels so different metadata does not hide duplicates.
+                  rgba=im.resize((96,96),Image.Resampling.LANCZOS)
+                  canvas=Image.new("RGBA",rgba.size,(255,255,255,255));canvas.alpha_composite(rgba)
+                  rgb=canvas.convert("RGB")
+                  colors=list(rgb.getdata())
+                  chromatic=sum(max(p)-min(p)>12 for p in colors)/len(colors)
+                  return {"state":"image","hash":hashlib.sha256(rgb.tobytes()).hexdigest(),"size":list(im.size),"chromatic":round(chromatic,4)}
+          def probe(item):
+              i,p=item
+              try: result=inspect(fetch(f"https://media.api-sports.io/football/players/{i}.png"))
+              except HTTPError as e: result={"state":"http","status":e.code}
+              except Exception as e: result={"state":"unverified","error":type(e).__name__}
+              local=ROOT/f"{i}.webp"
+              if str(i) in manifest["players"] and local.is_file():
+                  try: result["cutout"]=inspect(local.read_bytes())
+                  except Exception: result["cutout"]={"state":"invalid"}
+              return i,result
+          raw={}
+          with cf.ThreadPoolExecutor(max_workers=8) as pool:
+              for i,result in pool.map(probe,players.items()):
+                  raw[i]=result
+                  if len(raw)%100==0: print("PROGRESS",len(raw),flush=True)
+          duplicates=defaultdict(list)
+          for i,r in raw.items():
+              if r.get("hash"):duplicates[r["hash"]].append(i)
+          # Exact shared content across distinct identities is not a verified portrait.
+          shared={i for ids in duplicates.values() if len(ids)>1 for i in ids}
+          placeholder_hash=None
+          if raw.get(662488,{}).get("chromatic",1)<.02 and 662488 in shared:
+              placeholder_hash=raw[662488]["hash"]
+          cutout_groups=defaultdict(list)
+          for i,r in raw.items():
+              if r.get("cutout",{}).get("hash"):cutout_groups[r["cutout"]["hash"]].append(i)
+          shared_cutouts={i for ids in cutout_groups.values() if len(ids)>1 for i in ids}
+          def original_state(i,r):
+              if r.get("hash") and r["hash"]==placeholder_hash:return "generic_silhouette"
+              if i in shared:return "duplicate_image"
+              if r["state"]=="image":return "grayscale_review" if r["chromatic"]<.02 else "usable"
+              if r["state"]=="http":return "missing_http" if r.get("status") in (404,410) else "unverified"
+              return r["state"]
+          def cutout_ok(i,r):
+              c=r.get("cutout",{})
+              return c.get("state")=="image" and c.get("chromatic",0)>=.02 and i not in shared_cutouts
+          # A verified local cutout is separate from the original CDN image; a
+          # failed cutout does not mean the original image is absent.
+          rows=[]
+          for i,p in sorted(players.items(),key=lambda t:(t[1]["team"],t[1]["name"])):
+              r=raw[i];state=original_state(i,r);cut=cutout_ok(i,r)
+              rows.append({"id":i,"name":p["name"],"team":p["team"],"original":state,"cutout":cut,"status":"usable_original" if state=="usable" else "cutout_available" if cut else state})
+          totals=Counter(r["status"] for r in rows)
+          print("AUDIT_TOTALS",json.dumps(totals),flush=True)
+          print("ORIGINAL_TOTALS",json.dumps(Counter(r["original"] for r in rows)),flush=True)
+          print("AFFECTED_BY_CLUB",json.dumps(Counter(r["team"] for r in rows if r["status"] not in ("usable_original","cutout_available"))),flush=True)
+          for r in rows:
+              if r["status"] not in ("usable_original","cutout_available") or r["id"]==662488:print("REVIEW",json.dumps(r,ensure_ascii=False))
+          print("AUDIT_COMPLETE",len(rows),flush=True)
+          Path("portrait-audit.json").write_text(json.dumps({"roster":len(players),"season":directory["season"],"totals":dict(totals),"rows":rows},indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portrait-audit
+          path: portrait-audit.json
+          retention-days: 7
