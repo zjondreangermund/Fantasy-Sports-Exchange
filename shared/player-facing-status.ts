@@ -1,11 +1,11 @@
 /** Presentation only. Never changes points, fixture state, or settlement eligibility. */
-export function playerFacingScoringStatus(status:unknown, minutes:unknown=0):string {
+export function playerFacingScoringStatus(status:unknown, minutes:unknown=0, message:unknown=""):string {
   switch(String(status||"")){
     case "awaiting-gameweek": return "Waiting for gameweek fixtures.";
     case "awaiting-appearance": return "Waiting for player to take part.";
     case "awaiting-api-football-stats": return Number(minutes)>0?"Provisional points — waiting for final match statistics.":"Waiting for match statistics.";
     case "postponed-outside-gameweek": return "Fixture moved outside this gameweek. No points for this fixture.";
-    case "verified": return "Match statistics verified.";
+    case "verified": return /departure|outside the premier league/i.test(String(message))?"No eligible Premier League appearance.":/no appearance|did not appear/i.test(String(message))?"Player did not take part in this fixture.":"Match statistics verified.";
     default: return "Player points are awaiting verification.";
   }
 }
@@ -14,7 +14,7 @@ const providerDetail=/api[-\s]?football|api[-\s]?sports|api\.sports|v3\.football
 export function playerFacingProviderMessage(message:string):string {
   if(!providerDetail.test(message))return message;
   const lower=message.toLowerCase();
-  if(/postpon|outside (?:this |the |gw|gameweek)/.test(lower))return "Fixture moved outside this gameweek. No points for this fixture.";
+  if(/postpon|moved outside (?:this |the |gw|gameweek)/.test(lower))return "Fixture moved outside this gameweek. No points for this fixture.";
   if(/no card was minted|reward remains available/.test(lower))return "Player eligibility is being checked. No card was minted; your reward remains available. Please try again shortly.";
   if(/not listed|not eligible|not linked to a current|no longer eligible/.test(lower))return "This player is not currently eligible for this tournament.";
   if(/no appearance|did not appear/.test(lower))return "Player did not take part in this fixture.";
@@ -32,10 +32,11 @@ const messageKey=/^(?:message|error|warning|detail|details|reason|reasons|explan
 export function publicProviderPayload(value:any):any {
   if(Array.isArray(value))return value.map(publicProviderPayload);
   if(value==null||typeof value!=="object"||value instanceof Date)return value;
-  const out:Record<string,any>={};
+  if(Object.getPrototypeOf(value)!==Object.prototype && Object.getPrototypeOf(value)!==null)return value;
+  const out:Record<string,any>=Object.create(null);
   for(const [key,child] of Object.entries(value)){
     if(key==="identityMessage"&&typeof child==="string"&&value.identityStatus){
-      out[key]=playerFacingScoringStatus(value.identityStatus,value.minutes??value.minutesPlayed);
+      out[key]=playerFacingScoringStatus(value.identityStatus,value.minutes??value.minutesPlayed,child);
     }else if(messageKey.test(key)&&typeof child==="string"){
       out[key]=playerFacingProviderMessage(child);
     }else if(messageKey.test(key)&&Array.isArray(child)){
