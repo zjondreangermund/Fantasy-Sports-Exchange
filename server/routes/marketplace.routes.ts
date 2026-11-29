@@ -18,7 +18,7 @@ import { calculatePlayerScore, mapFplStatsToPlayerStats, mergePlayerStatsWithDet
 import { loadDetailedScoringContext, resolveDetailedStatsForPlayer, loadApiFootballGameweekScoringContext, resolveApiFootballGameweekPlayer } from "../services/apiFootballScoringBridge.js";
 import { createNotificationOnce, ensureNotificationsSchema } from "../services/notifications.js";
 
-interface RegisterMarketplaceRoutesDeps { requireAuth: any; }
+interface RegisterMarketplaceRoutesDeps { requireAuth: any; isAdminRequest?: (req:any)=>Promise<boolean>; }
 
 // Submitted teams in the same gameweek share in-flight provider/SQL reads.
 // No completed results, user entries or scores are cached here.
@@ -215,6 +215,8 @@ export function registerMarketplaceRoutes(app: Express, deps: RegisterMarketplac
 
   app.get("/api/competitions/:id/entries/:entryId", requireAuth, async (req: any, res) => {
     try {
+      res.locals.providerDiagnostics=await (deps.isAdminRequest?.(req).catch(()=>false)??false);
+      res.setHeader("Cache-Control","private, no-store");
       const competitionId = Number(req.params.id);
       const entryId = Number(req.params.entryId);
       if (!Number.isInteger(competitionId) || competitionId <= 0
