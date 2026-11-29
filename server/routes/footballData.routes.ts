@@ -448,7 +448,8 @@ function fixtureTtl(row: any) {
 function publicError(res: any, error: any, fallback: string) {
   const message = String(error?.message || fallback);
   const status = message.includes("safety") || message.includes("reserve") || message.includes("429") ? 429 : 502;
-  return res.status(status).json({ message });
+  console.warn("[football-data] provider request failed",message);
+  return res.status(status).json({ message: "Match or player information is temporarily unavailable. Please try again shortly." });
 }
 
 function statRowValue(stat: any, key: string) {

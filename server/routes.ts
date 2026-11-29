@@ -164,7 +164,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   await registerAuthModeRoutes(app, { isReplit, useMockAuth, googleAuthEnabled, authConfigurationError, setupAuth, registerReplitAuthRoutes: registerAuthRoutes, passport });
   registerCardsRoutes(app, { requireAuth, storage });
   registerOnboardingRoutes(app, { requireAuth, storage, fplApi });
-  registerMarketplaceRoutes(app, { requireAuth });
+  registerMarketplaceRoutes(app, { requireAuth, isAdminRequest });
   registerRetentionRoutes(app, { requireAuth, storage });
   registerAdminRoutes(app, { requireAuth, isAdmin, isAdminUser: isAdminRequest });
   registerArenaAssistantRoutes(app, {requireAuth,isAdminUser:isAdminRequest});

@@ -156,3 +156,21 @@ const clubRoutes=fs.readFileSync("server/routes.ts","utf8");
 requireText(clubRoutes,'app.get("/api/home/summary",requireAuth',"Private summary must require authentication.");
 requireText(clubRoutes,"ce.user_id=${userId} and c.status::text in ('open','upcoming','closed','active')","Active counts must use actual competition status.");
 console.log("Fast home data, bounded reads and authenticated count safeguards verified.");
+
+const friendlyStatus=compileMatchdayModule("shared/player-facing-status.ts");
+const sample={totalScore:168.0556,captainBonus:4.5926,players:[
+  {name:"Jules Ahoka",identityStatus:"awaiting-api-football-stats",identityMessage:"API-Football has live/partial statistics; waiting for the completed fixture feed before finalization.",minutes:90,points:35.045,contribution:35.045,apiFootballId:662488},
+  {identityStatus:"awaiting-appearance",identityMessage:"API-Football verified player; fixture has not produced player statistics yet.",minutes:0,points:0},
+  {identityStatus:"postponed-outside-gameweek",identityMessage:"Match moved outside gameweek.",points:0},
+  {identityStatus:"verified",identityMessage:"API-Football verified player; no appearance recorded.",points:0}
+]};
+const safe=friendlyStatus.publicProviderPayload(sample);
+if(safe.players[0].identityMessage!=="Provisional points — waiting for final match statistics."||safe.players[1].identityMessage!=="Waiting for player to take part."||safe.players[2].identityMessage!=="Fixture moved outside this gameweek. No points for this fixture."||safe.players[3].identityMessage!=="Player did not take part in this fixture.")throw new Error("Incorrect public status");
+for(const [index,player] of sample.players.entries())for(const key of Object.keys(player).filter(k=>k!=="identityMessage"))if(safe.players[index][key]!==player[key])throw new Error("Status projection changed "+key);
+if(safe.totalScore!==sample.totalScore||safe.captainBonus!==sample.captainBonus||!sample.players[0].identityMessage.includes("API-Football"))throw new Error("Score or saved diagnostics changed");
+if(friendlyStatus.publicProviderPayload({message:"Insufficient wallet balance."}).message!=="Insufficient wallet balance.")throw new Error("Unrelated errors changed");
+if(friendlyStatus.publicProviderPayload({message:"API-Football request quota exceeded"}).message.includes("API-Football"))throw new Error("Provider detail leaked");
+const responseGuard=fs.readFileSync("server/services/productionResponseFilter.ts","utf8");
+requireText(responseGuard,"adminRoute||res.locals.providerDiagnostics===true","Admin diagnostics must remain intact.");
+requireText(routes,"deps.isAdminRequest?.(req)","Team details must use server authorization, not client input.");
+console.log("Friendly scoring messages preserve points, statuses and admin diagnostics.");
