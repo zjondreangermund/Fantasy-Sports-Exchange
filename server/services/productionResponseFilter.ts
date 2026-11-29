@@ -18,10 +18,12 @@ export function registerProductionResponseFilters(app: Express) {
   // The existing authenticated admin endpoints retain full diagnostics.
   // Ordinary APIs expose friendly text, not technical provider error messages.
   app.use("/api", (req,res,next)=>{
+    const adminRoute=/^\/admin(?:\/|$)/.test(req.path);
+    const providerRoute=/^\/(?:football|epl|leagues|competitions|marketplace|user\/cards|cards|lineup|rewards|daily-login|home|player-profile)(?:\/|$)/.test(req.path);
     const sendJson=res.json.bind(res);
     res.json=((body:any)=>{
-      if(/^\/admin(?:\/|$)/.test(req.path)||res.locals.providerDiagnostics===true)return sendJson(body);
-      return sendJson(publicProviderPayload(body));
+      if(adminRoute||res.locals.providerDiagnostics===true)return sendJson(body);
+      return sendJson(providerRoute||res.statusCode>=400?publicProviderPayload(body):body);
     }) as typeof res.json;
     next();
   });
