@@ -337,7 +337,7 @@ export default function FootballDataCentre() {
         <div className="flex flex-col gap-4">
           <div>
             <div className="flex items-center gap-2 text-lg font-black"><BarChart3 className="h-5 w-5 text-violet-400" /> {liveMode?"Premier League hub":"Premier League Match Centre"}</div>
-            <p className="mt-1 text-sm text-muted-foreground">Standings, rounds, live match intelligence, visual lineups, advanced player form, injuries, squads, transfers, coaches and stadium data. Fantasy Arena tournament scoring uses synchronized API-Football player actions; provider match rating is excluded.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Standings, rounds, live match intelligence, visual lineups, advanced player form, injuries, squads, transfers, coaches and stadium data. Fantasy Arena tournament points are based on actual player actions, not match ratings.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             {COMPETITIONS.map((competition) => <Button key={competition.key} size="sm" variant={competition.key === leagueKey ? "default" : "outline"} onClick={() => selectLeague(competition.key)}>{competition.name}</Button>)}
@@ -382,7 +382,7 @@ export default function FootballDataCentre() {
             </Card>
           ) : showProviderDiagnostics && fixtures.data?.providerStatus === "supplemented" ? (
             <div className="rounded-lg border border-cyan-400/15 bg-cyan-400/[.045] px-3 py-2 text-xs text-cyan-100/75" role="status">
-              Official Premier League live scores are filling gaps while API-Football match details catch up.
+              Live scores are available while detailed match statistics catch up.
             </div>
           ) : null}
 
@@ -479,7 +479,7 @@ export default function FootballDataCentre() {
 function MatchIntelligence({ data, loading, onPlayer, showProviderDiagnostics }: { data: any; loading: boolean; onPlayer: (id: number) => void; showProviderDiagnostics: boolean }) {
   data=normalizeFootballData(data);
   if (loading) return <Skeleton className="min-h-[28rem] w-full" />;
-  if (!data?.fixture) return <Card className="flex min-h-[18rem] items-center justify-center p-8 text-center text-muted-foreground">Select a fixture to open full API-Football match intelligence.</Card>;
+  if (!data?.fixture) return <Card className="flex min-h-[18rem] items-center justify-center p-8 text-center text-muted-foreground">Select a fixture to view match details.</Card>;
   const fixture = data.fixture;
   const raw = data.rawFixture || {};
   const events = Array.isArray(data.events) ? data.events : [];
@@ -691,7 +691,7 @@ function PlayerProfile({ data, loading }: { data: any; loading: boolean }) {
 
 function FormTrend({ rows, source }: { rows: any[]; source?: string }) {
   if (!rows.length) return <EmptyText text="Recent per-match player ratings have not been captured yet." />;
-  return <div className="space-y-2"><div className="text-xs text-muted-foreground">Source: {source || "API-Football"}. Fantasy Arena scores are shown only where the synchronized scoring record exists.</div>{rows.slice(0, 10).map((row: any, index: number) => {
+  return <div className="space-y-2"><div className="text-xs text-muted-foreground">Fantasy Arena scores are shown when verified match statistics are available.</div>{rows.slice(0, 10).map((row: any, index: number) => {
     const rating = row?.rating == null ? null : asNumber(row.rating);
     const fantasy = row?.fantasyScore == null ? null : asNumber(row.fantasyScore);
     const width = Math.max(4, Math.min(100, fantasy != null ? fantasy : (rating || 0) * 10));
