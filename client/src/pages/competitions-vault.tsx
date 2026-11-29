@@ -256,17 +256,14 @@ export default function CompetitionsVaultPage() {
     const currentCardId = lineupSlots[activeSlot];
     const currentPlayerId = currentSlotCard ? Number(currentSlotCard.playerId) : null;
     const position = playerPosition(card);
-    const provider = String((card.player as any)?.selectionEligibility?.provider || "stored card data")
-      .replace("api-football", "API-Football")
-      .replace("fpl-fallback", "FPL fallback");
     const positionMatches = activeSlot === 4 ? isUtilityPosition(position) : !activePosition || position === activePosition;
     let reason: string | null = null;
     if (!positionMatches) reason = activeSlot === 4
-      ? `Unavailable: ${provider} links this player as ${position}; Utility requires DEF, MID or FWD.`
-      : `Unavailable: ${provider} links this player as ${position}; ${activePosition} is required in this slot.`;
+      ? `Unavailable: this player is registered as ${position}; Utility requires DEF, MID or FWD.`
+      : `Unavailable: this player is registered as ${position}; ${activePosition} is required in this slot.`;
     else if (card.forSale) reason = "Unavailable: listed on the marketplace.";
     else if (!isCardRarityAllowedInTournament(card.rarity, selectedTier)) reason = `Unavailable: ${String(card.rarity).toUpperCase()} rarity is not allowed in this ${selectedTier.toUpperCase()} tournament.`;
-    else if (!isCurrentPremierLeagueCard(card)) reason = playerEligibilityMessage(card) || "Unavailable: this player is not linked to a current Premier League squad by API-Football or the FPL fallback.";
+    else if (!isCurrentPremierLeagueCard(card)) reason = playerEligibilityMessage(card) || "Unavailable: this player is not currently eligible for a Premier League tournament.";
     else if (unavailableCardIds.has(cardId)) reason = "Unavailable: this card is already used in another entry in this tournament.";
     else if (selectedIds.includes(cardId) && cardId !== currentCardId) reason = "Unavailable: this card is already selected in your lineup.";
     else if (selectedPlayerIds.has(playerId) && playerId !== currentPlayerId) reason = "Unavailable: another card for this player is already selected.";
