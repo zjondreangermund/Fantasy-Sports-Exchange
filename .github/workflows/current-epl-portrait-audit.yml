@@ -2,6 +2,9 @@ name: Read-only current EPL portrait audit
 on:
   push:
     branches: [audit/current-player-portraits-20261129]
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/current-epl-portrait-audit.yml']
   workflow_dispatch:
 permissions:
   contents: read
