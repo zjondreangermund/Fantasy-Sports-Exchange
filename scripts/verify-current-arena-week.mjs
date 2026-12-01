@@ -97,3 +97,16 @@ assert.equal(currentArenaDisplayWeek([...historicalClosed,{...official(38,"compl
 assert.equal(currentArenaDisplayWeek([official(12,"completed","2026-11-24T00:00:00Z"),official(13,"upcoming","2026-12-02T00:00:00Z")],dec1),13,"show next scheduled week after prior settlement");
 assert.equal(currentArenaDisplayWeek([],dec1),0,"no data must never manufacture GW1");
 console.log("Historical boundary regression passed: stale GW1, partial settlement, next scheduled week and missing data.");
+
+const staleEmpty={...official(7,"closed","2026-10-20T00:00:00Z"),entryCount:0,entryOpen:false,submissionClosesAt:"2026-10-24T11:30:00Z",endDate:"2026-10-26T22:00:00Z"};
+const onlyHistoricalCompletion=official(6,"completed","2026-10-13T00:00:00Z");
+const realShape=[onlyHistoricalCompletion,staleEmpty,...overlap.filter(row=>row.gameWeek!==12)];
+assert.equal(currentArenaDisplayWeek(realShape,dec1),13,"empty historical GW7 must not block GW13 even without a later completed record");
+assert.equal(currentArenaOpenCups(realShape,dec1)[0]?.gameWeek,13);
+assert.equal(currentArenaDisplayWeek(realShape.map(row=>row.gameWeek===7?{...row,entryCount:1}:row),dec1),7,"never ignore an entered unsettled cup");
+assert.equal(currentArenaDisplayWeek(realShape.map(row=>row.gameWeek===7?{...row,entryCount:undefined}:row),dec1),7,"missing entry count is not zero");
+assert.equal(currentArenaDisplayWeek(realShape.map(row=>row.gameWeek===7?{...row,endDate:"2026-12-02T22:00:00Z"}:row),dec1),7,"do not ignore an empty cup before its settlement window ends");
+const allEmptyCurrent=realShape.map(row=>row.gameWeek===13?{...row,status:"closed",entryCount:0,entryOpen:false,endDate:"2026-12-03T22:00:00Z"}:row);
+assert.equal(currentArenaDisplayWeek(allEmptyCurrent,new Date("2026-12-02T08:00:00Z")),13,"empty current cup stays current during its fixture window");
+assert.equal(currentArenaDisplayWeek(allEmptyCurrent,new Date("2026-12-04T08:00:00Z")),14,"expired empty cup cannot block rollover");
+console.log("Expired zero-entry cup regression passed.");
