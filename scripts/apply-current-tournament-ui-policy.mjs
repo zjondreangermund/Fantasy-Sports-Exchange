@@ -16,7 +16,8 @@ if (playMarker < 0 || currentStart < 0 || latestCompletedStart <= currentStart) 
   throw new Error("[current-tournament-ui] Play current-gameweek block was not generated before final rollover policy");
 }
 
-const replacement = `  // ${marker}: keep the earliest unsettled official gameweek current.\n  const currentGw = useMemo(() => currentArenaDisplayWeek(competitions), [competitions]);\n\n`;\n
+const replacement = `  // ${marker}: keep the earliest unsettled official gameweek current.\n  const currentGw = useMemo(() => currentArenaDisplayWeek(competitions), [competitions]);\n\n`;
+
 if (!source.includes('import {currentArenaDisplayWeek}')) source = 'import {currentArenaDisplayWeek} from "../lib/arena-current-gameweek";\n' + source;\nsource = source.slice(0, currentStart) + replacement + source.slice(latestCompletedStart);
 fs.writeFileSync(file, source);
 console.log("[current-tournament-ui] Tournament Play now defaults to the earliest unsettled official gameweek");
