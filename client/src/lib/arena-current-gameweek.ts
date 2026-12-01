@@ -47,10 +47,25 @@ export function arenaCalendarWeek<T extends ArenaWeekCompetition>(
   // Never infer the current week from arbitrary tournaments, entry counts, or
   // old GW27-GW30 FREE Rare Card Cup rows.
   const officialRows=eligible.filter(row=>OFFICIAL_LADDER.test(String(row.name||""))||OFFICIAL_FREE_CUP.test(String(row.name||"")));
-  const pending=officialRows.filter(row=>startTime(row)<=now.getTime()&&["open","active","closed"].includes(String(row.status||"").toLowerCase()));
+  const terminal=(row:T)=>["completed","cancelled"].includes(String(row.status||"").toLowerCase());
+  // Historical closed cups can remain in the database indefinitely. A later
+  // completed official week establishes a progress boundary, not a reason
+  // to settle or mutate any earlier competition. Keep partial settlement
+  // in that boundary week visible until its remaining official cups finish.
+  const completedWeeks=officialRows.filter(row=>String(row.status||"").toLowerCase()==="completed"&&startTime(row)<=now.getTime()).map(arenaCompetitionWeek);
+  const settledBoundary=completedWeeks.length?Math.max(...completedWeeks):0;
+  const currentRows=officialRows.filter(row=>arenaCompetitionWeek(row)>=settledBoundary);
+  const pending=currentRows.filter(row=>startTime(row)<=now.getTime()&&["open","active","closed","upcoming"].includes(String(row.status||"").toLowerCase()));
   if(pending.length)return Math.min(...pending.map(arenaCompetitionWeek));
-  const paidCalendar = eligible.filter((row) => OFFICIAL_LADDER.test(String(row.name || "")));
-  const freeCalendar = eligible.filter((row) => OFFICIAL_FREE_CUP.test(String(row.name || "")));
+  // Once the current week is fully terminal, select the next scheduled week
+  // rather than falling back to the most recently completed calendar date.
+  const remaining=currentRows.filter(row=>!terminal(row));
+  if(remaining.length){
+    const next=[...remaining].sort((a,b)=>arenaCompetitionWeek(a)-arenaCompetitionWeek(b)||startTime(a)-startTime(b));
+    return arenaCompetitionWeek(next[0]);
+  }
+  const paidCalendar = currentRows.filter((row) => OFFICIAL_LADDER.test(String(row.name || "")));
+  const freeCalendar = currentRows.filter((row) => OFFICIAL_FREE_CUP.test(String(row.name || "")));
   const calendar = paidCalendar.length > 0 ? paidCalendar : freeCalendar;
   if (!calendar.length) return null;
 
