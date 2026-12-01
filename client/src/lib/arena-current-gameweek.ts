@@ -5,7 +5,7 @@
  *
  * We use the official paid Prize Ladder calendar's start dates, falling back
  * to the synced FREE Card Cup calendar. Admin status overrides remain intact:
- * open cups from this week or the immediately following week may be featured.
+ * The earliest started unsettled official week remains current until settlement.
  */
 export type ArenaWeekCompetition = {
   name?: string | null;
@@ -15,6 +15,7 @@ export type ArenaWeekCompetition = {
   startDate?: string | Date | null;
   start_date?: string | Date | null;
   entryOpen?: boolean | null;
+  submissionClosesAt?: string | Date | null;
   visibility?: string | null;
   entryFee?: number | null;
   entry_fee?: number | null;
@@ -45,6 +46,9 @@ export function arenaCalendarWeek<T extends ArenaWeekCompetition>(
   );
   // Never infer the current week from arbitrary tournaments, entry counts, or
   // old GW27-GW30 FREE Rare Card Cup rows.
+  const officialRows=eligible.filter(row=>OFFICIAL_LADDER.test(String(row.name||""))||OFFICIAL_FREE_CUP.test(String(row.name||"")));
+  const pending=officialRows.filter(row=>startTime(row)<=now.getTime()&&["open","active","closed"].includes(String(row.status||"").toLowerCase()));
+  if(pending.length)return Math.min(...pending.map(arenaCompetitionWeek));
   const paidCalendar = eligible.filter((row) => OFFICIAL_LADDER.test(String(row.name || "")));
   const freeCalendar = eligible.filter((row) => OFFICIAL_FREE_CUP.test(String(row.name || "")));
   const calendar = paidCalendar.length > 0 ? paidCalendar : freeCalendar;
@@ -71,10 +75,10 @@ export function currentArenaOpenCups<T extends ArenaWeekCompetition>(
   return competitions
     .filter((row) => {
       const week = arenaCompetitionWeek(row);
-      return week >= calendarWeek &&
-        week <= Math.min(38, calendarWeek + 1) &&
+      return week === calendarWeek &&
         String(row.status || "").toLowerCase() === "open" &&
         row.entryOpen !== false &&
+        (row.submissionClosesAt==null||new Date(row.submissionClosesAt).getTime()>now.getTime()) &&
         String(row.visibility || "public").toLowerCase() !== "private" &&
         !String(row.name || "").startsWith("[TEST]");
     })
@@ -91,7 +95,5 @@ export function currentArenaDisplayWeek<T extends ArenaWeekCompetition>(
   competitions: readonly T[],
   now: Date = new Date(),
 ): number {
-  const open = currentArenaOpenCups(competitions, now);
-  if (open.length) return arenaCompetitionWeek(open[0]);
   return arenaCalendarWeek(competitions, now) || 0;
 }
