@@ -16,6 +16,15 @@ export type ArenaWeekCompetition = {
   start_date?: string | Date | null;
   entryOpen?: boolean | null;
   submissionClosesAt?: string | Date | null;
+  submission_closes_at?: string | Date | null;
+  settlementAt?: string | Date | null;
+  settlement_at?: string | Date | null;
+  endDate?: string | Date | null;
+  end_date?: string | Date | null;
+  entryCount?: number | null;
+  entry_count?: number | null;
+  created_by_user_id?: string | null;
+  createdByUserId?: string | null;
   visibility?: string | null;
   entryFee?: number | null;
   entry_fee?: number | null;
@@ -46,8 +55,24 @@ export function arenaCalendarWeek<T extends ArenaWeekCompetition>(
   );
   // Never infer the current week from arbitrary tournaments, entry counts, or
   // old GW27-GW30 FREE Rare Card Cup rows.
-  const officialRows=eligible.filter(row=>OFFICIAL_LADDER.test(String(row.name||""))||OFFICIAL_FREE_CUP.test(String(row.name||"")));
-  const terminal=(row:T)=>["completed","cancelled"].includes(String(row.status||"").toLowerCase());
+  const officialRows=eligible.filter(row=>!row.created_by_user_id&&!row.createdByUserId&&(OFFICIAL_LADDER.test(String(row.name||""))||OFFICIAL_FREE_CUP.test(String(row.name||""))));
+  // A closed cup with no entrants has no prizes or entries to settle.
+  // Ignore it only once its recorded settlement window AND entry deadline
+  // have passed. An unknown count is not zero. Never infer settlement for
+  // an entered cup, or reopen/mutate a historical competition.
+  const expiredEmpty=(row:T)=>{
+    const count=row.entryCount??row.entry_count;
+    const end=row.settlementAt??row.settlement_at??row.endDate??row.end_date;
+    const deadline=row.submissionClosesAt??row.submission_closes_at;
+    const endMs=end==null?NaN:new Date(end).getTime();
+    const deadlineMs=deadline==null?NaN:new Date(deadline).getTime();
+    return ["closed","active","open","upcoming"].includes(String(row.status||"").toLowerCase())
+      &&count!=null&&Number.isFinite(Number(count))&&Number(count)===0
+      &&Number.isFinite(endMs)&&endMs<=now.getTime()
+      &&Number.isFinite(deadlineMs)&&deadlineMs<=now.getTime()
+      &&row.entryOpen!==true;
+  };
+  const terminal=(row:T)=>["completed","cancelled"].includes(String(row.status||"").toLowerCase())||expiredEmpty(row);
   // Historical closed cups can remain in the database indefinitely. A later
   // completed official week establishes a progress boundary, not a reason
   // to settle or mutate any earlier competition. Keep partial settlement
@@ -55,7 +80,7 @@ export function arenaCalendarWeek<T extends ArenaWeekCompetition>(
   const completedWeeks=officialRows.filter(row=>String(row.status||"").toLowerCase()==="completed"&&startTime(row)<=now.getTime()).map(arenaCompetitionWeek);
   const settledBoundary=completedWeeks.length?Math.max(...completedWeeks):0;
   const currentRows=officialRows.filter(row=>arenaCompetitionWeek(row)>=settledBoundary);
-  const pending=currentRows.filter(row=>startTime(row)<=now.getTime()&&["open","active","closed","upcoming"].includes(String(row.status||"").toLowerCase()));
+  const pending=currentRows.filter(row=>!terminal(row)&&startTime(row)<=now.getTime()&&["open","active","closed","upcoming"].includes(String(row.status||"").toLowerCase()));
   if(pending.length)return Math.min(...pending.map(arenaCompetitionWeek));
   // Once the current week is fully terminal, select the next scheduled week
   // rather than falling back to the most recently completed calendar date.
