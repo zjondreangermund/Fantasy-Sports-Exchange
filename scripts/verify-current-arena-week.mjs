@@ -27,17 +27,20 @@ const fixtures = [
 ];
 
 assert.equal(arenaCalendarWeek(fixtures, now), 6, "GW6 is the current official opening window");
-assert.equal(currentArenaDisplayWeek(fixtures, now), 7, "manually opened GW7 must take precedence over active GW6");
-assert.equal(currentArenaOpenCups(fixtures, now)[0]?.id, 7, "Home must feature the current entry GW7");
-assert.equal(currentArenaOpenCups(fixtures, now).length, 1, "GW29 must not count as open or appear in Home");
+assert.equal(currentArenaDisplayWeek(fixtures, now), 6, "active GW6 remains current even if GW7 is opened early");
+assert.equal(currentArenaOpenCups(fixtures, now).length, 0, "Home must not promote a later week while GW6 is unsettled");
+assert.equal(currentArenaOpenCups(fixtures, now).some(row=>row.gameWeek===29), false, "GW29 must not appear in Home");
 
 const stillCurrent = [...fixtures, free(6, "open")];
 assert.equal(currentArenaDisplayWeek(stillCurrent, now), 6, "an enterable current GW beats next week's cup");
 assert.equal(currentArenaOpenCups(stillCurrent, now)[0]?.gameWeek, 6, "choose earliest eligible opened week");
 
 const nextTuesday = new Date("2026-10-21T08:00:00.000Z");
-assert.equal(arenaCalendarWeek(fixtures, nextTuesday), 7, "the calendar must roll on the next scheduled opening");
-assert.equal(currentArenaOpenCups(fixtures, nextTuesday)[0]?.gameWeek, 7);
+assert.equal(arenaCalendarWeek(fixtures, nextTuesday), 6, "a new Tuesday never advances an unsettled week");
+assert.equal(currentArenaOpenCups(fixtures, nextTuesday).length, 0);
+const settled = fixtures.map(row=>row.gameWeek===6?{...row,status:"completed"}:row.gameWeek===7?{...row,status:"open"}:row);
+assert.equal(currentArenaDisplayWeek(settled, nextTuesday), 7, "advance after prior settlement");
+assert.equal(currentArenaOpenCups(settled, nextTuesday)[0]?.gameWeek, 7);
 
 const closedCurrent = fixtures.map((row) => row.gameWeek === 7 ? { ...row, status: "upcoming" } : row);
 assert.equal(currentArenaOpenCups(closedCurrent, now).length, 0, "a future legacy GW29 cannot stand in for an upcoming GW7");
@@ -46,7 +49,7 @@ assert.equal(arenaCalendarWeek([legacy], now), null, "legacy tournaments alone c
 assert.equal(currentArenaDisplayWeek([legacy], now), 0, "without a valid calendar never falsely show GW29");
 
 const restricted = [...fixtures, { ...free(6, "open"), visibility: "private" }, { ...free(6, "open"), entryOpen: false }];
-assert.equal(currentArenaOpenCups(restricted, now).length, 1, "do not show private or already-closed entry windows");
+assert.equal(currentArenaOpenCups(restricted, now).length, 0, "do not show private or already-closed entry windows");
 
 const routes = fs.readFileSync("server/routes.ts", "utf8");
 const seed = fs.readFileSync("server/seed.ts", "utf8");
@@ -56,4 +59,22 @@ assert.ok(seed.includes("LEGACY_GW27_SEED_DISABLED"), "old seeder must stay disa
 assert.ok(archive.includes("LEGACY_FUTURE_GW_QUARANTINE_V1"), "unused legacy cups must be archived");
 assert.ok(archive.includes("c.admin_status_override is null"), "manual statuses must be protected");
 assert.ok(archive.includes("not exists (select 1 from app.competition_entries"), "entered cups must be protected");
-console.log("Arena GW regression passed: GW7 featured, GW29 excluded, calendar rollover, manual overrides and protected tournament records.");
+
+
+const dec1 = new Date("2026-12-01T04:37:00Z");
+const overlap = [
+  official(12,"completed","2026-11-24T00:00:00Z"),
+  {...official(13,"open","2026-12-01T00:00:00Z"),entryOpen:true,submissionClosesAt:"2026-12-01T19:30:00Z"},
+  {...official(14,"open","2026-12-01T00:00:00Z"),entryOpen:true,submissionClosesAt:"2026-12-05T12:30:00Z"},
+];
+assert.equal(currentArenaDisplayWeek(overlap,dec1),13,"same Tuesday open dates must not hide GW13");
+assert.deepEqual(currentArenaOpenCups(overlap,dec1).map(row=>row.gameWeek),[13]);
+const pendingSettlement=overlap.map(row=>row.gameWeek===13?{...row,status:"closed",entryOpen:false}:row);
+assert.equal(currentArenaDisplayWeek(pendingSettlement,dec1),13,"closed is not settled");
+assert.equal(currentArenaOpenCups(pendingSettlement,dec1).length,0);
+const done=overlap.map(row=>row.gameWeek===13?{...row,status:"completed"}:row);
+assert.equal(currentArenaDisplayWeek(done,dec1),14,"advance only when the earlier cups are settled");
+assert.equal(currentArenaOpenCups(overlap,new Date("2026-12-01T19:31:00Z")).length,0,"never reopen past kickoff");
+const cancelled=overlap.map(row=>row.gameWeek===13?{...row,status:"cancelled"}:row);
+assert.equal(currentArenaDisplayWeek(cancelled,dec1),14,"cancelled cups are terminal");
+console.log("Arena GW regression passed: overlapping weeks, locked settlement, no late entry, completed/cancelled rollover, legacy exclusion.");
