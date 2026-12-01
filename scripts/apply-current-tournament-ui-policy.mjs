@@ -18,6 +18,5 @@ if (playMarker < 0 || currentStart < 0 || latestCompletedStart <= currentStart) 
 
 const replacement = `  // ${marker}: keep the earliest unsettled official gameweek current.\n  const currentGw = useMemo(() => currentArenaDisplayWeek(competitions), [competitions]);\n\n`;\n
 if (!source.includes('import {currentArenaDisplayWeek}')) source = 'import {currentArenaDisplayWeek} from "../lib/arena-current-gameweek";\n' + source;\nsource = source.slice(0, currentStart) + replacement + source.slice(latestCompletedStart);
-if (!source.includes('import {currentArenaDisplayWeek}')) source = 'import {currentArenaDisplayWeek} from "../lib/arena-current-gameweek";\n' + source;
 fs.writeFileSync(file, source);
 console.log("[current-tournament-ui] Tournament Play now defaults to the earliest unsettled official gameweek");
