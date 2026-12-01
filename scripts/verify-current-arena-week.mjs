@@ -78,3 +78,22 @@ assert.equal(currentArenaOpenCups(overlap,new Date("2026-12-01T19:31:00Z")).leng
 const cancelled=overlap.map(row=>row.gameWeek===13?{...row,status:"cancelled"}:row);
 assert.equal(currentArenaDisplayWeek(cancelled,dec1),14,"cancelled cups are terminal");
 console.log("Arena GW regression passed: overlapping weeks, locked settlement, no late entry, completed/cancelled rollover, legacy exclusion.");
+
+const historicalClosed = [
+  official(1,"closed","2026-08-18T00:00:00Z"),
+  official(2,"closed","2026-08-25T00:00:00Z"),
+  {...free(3,"closed",false),startDate:"2026-09-01T00:00:00Z"},
+  ...overlap,
+];
+assert.equal(currentArenaDisplayWeek(historicalClosed,dec1),13,"stale historical closed cups cannot pull Play back to GW1 after GW12 completed");
+assert.deepEqual(currentArenaOpenCups(historicalClosed,dec1).map(row=>row.gameWeek),[13]);
+const historicalWaiting=historicalClosed.map(row=>row.gameWeek===13?{...row,status:"closed",entryOpen:false}:row);
+assert.equal(currentArenaDisplayWeek(historicalWaiting,dec1),13,"GW13 remains current while awaiting settlement");
+const partial=[...historicalWaiting,{...free(13,"completed",false),startDate:"2026-12-01T00:00:00Z"}];
+assert.equal(currentArenaDisplayWeek(partial,dec1),13,"one settled GW13 cup does not advance an unfinished GW13");
+const allDone=partial.map(row=>row.gameWeek===13?{...row,status:"completed"}:row);
+assert.equal(currentArenaDisplayWeek(allDone,dec1),14,"only advance after current official cups finish");
+assert.equal(currentArenaDisplayWeek([...historicalClosed,{...official(38,"completed","2027-05-20T00:00:00Z")}],dec1),13,"future-dated completed records cannot move the progress boundary");
+assert.equal(currentArenaDisplayWeek([official(12,"completed","2026-11-24T00:00:00Z"),official(13,"upcoming","2026-12-02T00:00:00Z")],dec1),13,"show next scheduled week after prior settlement");
+assert.equal(currentArenaDisplayWeek([],dec1),0,"no data must never manufacture GW1");
+console.log("Historical boundary regression passed: stale GW1, partial settlement, next scheduled week and missing data.");
