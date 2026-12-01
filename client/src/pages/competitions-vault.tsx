@@ -196,7 +196,9 @@ export default function CompetitionsVaultPage() {
     () => competitions.filter((c) => rarityOrder.includes(tier(c.tier)) && isPublicArenaTournament(c) && ["completed"].includes(String(c.status || "").toLowerCase())),
     [competitions],
   );
-  const currentGw = useMemo(() => currentArenaDisplayWeek(competitions), [competitions]);
+  const currentGw = useMemo(() => {
+    return currentArenaDisplayWeek(competitions);
+  }, [competitions]);
   const gameweeks = useMemo(
     () => [...new Set<number>(official.map((c) => Number(c.gameWeek || c.game_week || 0)).filter(Boolean))].sort((a, b) => a - b),
     [official],
