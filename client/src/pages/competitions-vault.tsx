@@ -1,3 +1,4 @@
+import {currentArenaDisplayWeek} from "../lib/arena-current-gameweek";
 import CaptainRequiredDialog from "../components/CaptainRequiredDialog";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -188,19 +189,16 @@ export default function CompetitionsVaultPage() {
   });
 
   const official = useMemo(
-    () => competitions.filter((c) => rarityOrder.includes(tier(c.tier)) && isPublicArenaTournament(c) && !["completed", "closed", "cancelled"].includes(String(c.status || "").toLowerCase())),
+    () => competitions.filter((c) => rarityOrder.includes(tier(c.tier)) && isPublicArenaTournament(c) && !["completed", "cancelled"].includes(String(c.status || "").toLowerCase())),
     [competitions],
   );
   const completedOfficial = useMemo(
-    () => competitions.filter((c) => rarityOrder.includes(tier(c.tier)) && isPublicArenaTournament(c) && ["completed", "closed"].includes(String(c.status || "").toLowerCase())),
+    () => competitions.filter((c) => rarityOrder.includes(tier(c.tier)) && isPublicArenaTournament(c) && ["completed"].includes(String(c.status || "").toLowerCase())),
     [competitions],
   );
   const currentGw = useMemo(() => {
-    const live = official.filter((c) => ["open", "active"].includes(String(c.status))).map((c) => Number(c.gameWeek || c.game_week || 0)).filter(Boolean).sort((a, b) => a - b);
-    if (live.length) return live[0];
-    const upcoming = official.filter((c) => c.status === "upcoming").map((c) => Number(c.gameWeek || c.game_week || 0)).filter(Boolean).sort((a, b) => a - b);
-    return upcoming[0] || 1;
-  }, [official]);
+    return currentArenaDisplayWeek(competitions);
+  }, [competitions]);
   const gameweeks = useMemo(
     () => [...new Set<number>(official.map((c) => Number(c.gameWeek || c.game_week || 0)).filter(Boolean))].sort((a, b) => a - b),
     [official],

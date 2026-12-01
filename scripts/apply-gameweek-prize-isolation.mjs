@@ -100,6 +100,7 @@ const isPrizeVaultTournament = (comp: Tournament) => {
 };`;
   source = replaceOnce(source, helperAnchor, helpers, "Tournament type helpers", "const isPrizeVaultTournament =");
 
+  if (!source.includes("currentArenaDisplayWeek(competitions)")) {
   source = replaceOnce(
     source,
     `  const currentGw = useMemo(() => {
@@ -113,6 +114,7 @@ const isPrizeVaultTournament = (comp: Tournament) => {
     "Tournament current gameweek follows FPL/Prize Vault",
     "const vaultGameWeek = Number(prizeVault?.currentGameWeek || 0);",
   );
+  }
   source = source.replace('  }, [official]);', '  }, [official, prizeVault?.currentGameWeek]);');
 
   source = replaceOnce(

@@ -209,14 +209,13 @@ export default function NativePlayPage() {
     [competitions],
   );
 
-  // The calendar, not a stale GW29 "open" flag, decides which week Play opens.
-  // A legitimately/manual-opened next week remains accessible without changing statuses.
+  // Settlement, not the next opening date, decides which week Play opens.
   const currentGameweek = React.useMemo(() => currentArenaDisplayWeek(publicCompetitions), [publicCompetitions]);
 
   const shown = React.useMemo(() => publicCompetitions
     .filter((item) => Number(item.gameWeek ?? item.game_week ?? 0) === currentGameweek)
     .filter((item) => normalizeTournamentRarity(item.tier) === rarity)
-    .filter((item) => !["completed", "closed", "cancelled"].includes(String(item.status || "").toLowerCase()))
+    .filter((item) => !["completed", "cancelled"].includes(String(item.status || "").toLowerCase()))
     .sort((a, b) => {
       const aOpen = String(a.status || "") === "open" ? 1 : 0;
       const bOpen = String(b.status || "") === "open" ? 1 : 0;
@@ -400,6 +399,7 @@ export default function NativePlayPage() {
           ) : null}
 
           <div className="mt-3 space-y-2.5">
+            {shown.length>0&&!shown.some(c=>c.status==="open"&&c.entryOpen!==false)?<p className="rounded-xl border border-cyan-300/15 bg-cyan-400/5 p-3 text-xs text-slate-300">GW{currentGameweek} remains current until its tournaments are settled. Entries are locked once the first fixture kicks off.</p>:null}
             {isLoading ? <NativeEmpty title="Loading cups…" /> : shown.length ? shown.map((tournament) => (
               <TournamentRow key={tournament.id} tournament={tournament} onEnter={() => openTournament(tournament)} />
             )) : <NativeEmpty title={`No ${rarity} cup is open for GW${currentGameweek}.`} />}

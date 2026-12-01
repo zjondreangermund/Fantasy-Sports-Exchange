@@ -229,8 +229,8 @@ async function main() {
       && Number(progress.official_count || 0) === Number(progress.completed_official_count || 0)
       && Number(progress.unsettled_count || 0) === 0;
 
-    // Past official weeks are historical only. Close stale rows, but never recreate
-    // a past tournament that an admin intentionally deleted.
+    // An opening calendar date must never retire an earlier still-enterable cup.
+    // Close only when the recorded first kickoff has actually passed.
     const retiredPast = await client.query(
       `update app.competitions
           set status = 'closed'::text::${competitionStatusType}
@@ -238,10 +238,26 @@ async function main() {
           and season = $1
           and game_week < $2
           and admin_status_override is null
+          and fixture_window_start is not null and fixture_window_start <= now()
           and status::text not in ('completed', 'cancelled', 'closed')
         returning id`,
       [SEASON, currentGw],
     );
+
+    // SETTLEMENT_FIRST_RESTORE_V1: repair cups prematurely closed by the old
+    // Tuesday rollover, but ONLY with a verified future kickoff and no manual override.
+    for (const window of windows) {
+      if (window.gw >= currentGw || window.usedFallback || now.getTime() >= window.first.getTime()) continue;
+      await client.query(
+        `update app.competitions set status='open'::text::${competitionStatusType},
+          fixture_window_start=$3, fixture_window_end=$4
+          where season=$1 and game_week=$2 and created_by_user_id is null
+            and coalesce(prize_key,'') in ('ladder','free-weighted-card')
+            and status::text='closed' and admin_status_override is null
+            and start_date<=now()`,
+        [SEASON,window.gw,window.first,window.last],
+      );
+    }
 
     // Recover unsettled earlier GWs (including GW10) without touching any
     // completed, cancelled, or manually controlled historical competition.

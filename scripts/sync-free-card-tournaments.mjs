@@ -87,7 +87,7 @@ async function main() {
         .filter((row) => ["open", "active"].includes(String(row.status || "").toLowerCase()))
         .map((row) => Number(row.game_week))
         .filter(Boolean),
-    )].sort((a, b) => b - a);
+    )].sort((a, b) => a - b);
     const upcomingPaidGameweeks = [...new Set(
       paidRows.rows
         .filter((row) => String(row.status || "").toLowerCase() === "upcoming")
@@ -118,6 +118,7 @@ async function main() {
         where created_by_user_id is null
           and season = $1
           and game_week < $2
+          and fixture_window_start is not null and fixture_window_start <= now()
           and coalesce(entry_fee, 0) = 0
           and coalesce(prize_key, '') like 'free-%-card'
           and admin_status_override is null
