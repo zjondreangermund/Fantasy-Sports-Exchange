@@ -2651,6 +2651,11 @@
       "team": "Aston Villa",
       "sha256": "03cd6b8541f49d0c"
     },
+    "416697": {
+      "name": "J. Porter",
+      "team": "Arsenal",
+      "sha256": "2e144b772f8993e3"
+    },
     "419582": {
       "name": "Geovany Tcherno Quenda",
       "team": "Chelsea",
@@ -2710,6 +2715,11 @@
       "name": "T. Julienne",
       "team": "Arsenal",
       "sha256": "ff28ba2029b39834"
+    },
+    "442046": {
+      "name": "C. Smith",
+      "team": "Crystal Palace",
+      "sha256": "a064d83ae6df68c1"
     },
     "442048": {
       "name": "R. McAidoo",
@@ -2987,6 +2997,10 @@
       "at": "2026-11-29T10:40:47.120708+00:00",
       "reason": "ValueError"
     },
+    "562740": {
+      "at": "2026-12-02T05:56:14.767659+00:00",
+      "reason": "ValueError"
+    },
     "567716": {
       "at": "2026-11-29T10:40:47.120708+00:00",
       "reason": "ValueError"
@@ -3096,6 +3110,6 @@
       "reason": "ValueError"
     }
   },
-  "source_count": 625,
+  "source_count": 624,
   "source_season": 2026
 }
