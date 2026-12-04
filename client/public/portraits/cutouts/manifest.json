@@ -2993,6 +2993,10 @@
       "at": "2026-11-29T10:40:47.120708+00:00",
       "reason": "ValueError"
     },
+    "557570": {
+      "at": "2026-12-04T08:39:58.486814+00:00",
+      "reason": "ValueError"
+    },
     "557584": {
       "at": "2026-11-29T10:40:47.120708+00:00",
       "reason": "ValueError"
@@ -3110,6 +3114,6 @@
       "reason": "ValueError"
     }
   },
-  "source_count": 624,
+  "source_count": 625,
   "source_season": 2026
 }
