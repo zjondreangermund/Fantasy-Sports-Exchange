@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import ts from 'typescript';
 const source = ts.transpileModule(fs.readFileSync('shared/fixture-display.ts','utf8'), {compilerOptions:{module:ts.ModuleKind.ES2022}}).outputText;
-const {fixtureMatchesTab,fixtureClock,newerFixture} = await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const {fixtureMatchesTab,fixtureClock,newerFixture,sameFootballFixture} = await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 for (const status of ['1H','HT','2H','ET','BT','P','LIVE','INT']) {
   assert.equal(fixtureMatchesTab({status,elapsed:95},'live'),true);
   assert.equal(fixtureMatchesTab({status,elapsed:95},'finished'),false);
@@ -31,10 +31,13 @@ const executable = ts.transpileModule(mergeSource,{compilerOptions:{target:ts.Sc
 let savedRows = [];
 let games = [];
 const resolve = new Function('savedPremierLeagueMatchdayFixtures','fplApi','matchesLiveFixture','LIVE_FIXTURE_STATUSES','newerFixture','fixtureMatchesTab',executable+'; return resolvePremierLeagueLiveFixtures;')(
-  async()=>savedRows,{getLiveGames:async()=>games},(a,b)=>a.id===b.id,new Set(['1H','HT','2H','ET','BT','P','LIVE','INT']),newerFixture,fixtureMatchesTab);
-const api = {...fresh,id:1,apiFixtureId:1,kickoffTime:'2026-11-08T16:30:00Z'};
-games=[{id:1,minutes:73,homeTeam:{score:1},awayTeam:{score:2}}];
+  async()=>savedRows,{getLiveGames:async()=>games},sameFootballFixture,new Set(['1H','HT','2H','ET','BT','P','LIVE','INT']),newerFixture,fixtureMatchesTab);
+const api = {...fresh,id:1,apiFixtureId:1,kickoffTime:'2026-11-08T16:30:00Z',leagueId:39,homeTeam:{name:'Coventry',score:0},awayTeam:{name:'Aston Villa',score:5}};
+games=[{id:999,kickoffTime:api.kickoffTime,minutes:73,homeTeam:{name:'Coventry City',score:0},awayTeam:{name:'Aston Villa',score:4}}];
 let result = await resolve([api],2026);
+assert.equal(result.fixtures.length,1,'Coventry aliases must not produce a second live match');
+assert.equal(result.fixtures[0].apiFixtureId,1,'FPL IDs must not replace API identity');
+assert.equal(result.fixtures[0].awayTeam.score,5,'Keep the authoritative score with its clock');
 assert.equal(result.fixtures[0].elapsed,78,'FPL must not overwrite an authoritative clock');
 savedRows=[{...api,elapsed:86,updatedAt:'2026-11-08T18:15:00Z'}];
 result = await resolve([api],2026);

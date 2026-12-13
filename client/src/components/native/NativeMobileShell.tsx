@@ -20,6 +20,8 @@ import {
 import AppErrorBoundary from "../AppErrorBoundary";
 import UnreadNotificationDot from "../UnreadNotificationDot";
 import NativeAppUpdatePrompt from "./NativeAppUpdatePrompt";
+import FloatingSupportWidget from "../FloatingSupportWidget";
+import PushNotificationControl from "../PushNotificationControl";
 import NativeRouteBoundary from "./NativeRouteBoundary";
 import NativeHomePage from "./NativeHomePage";
 import NativePlayPage from "./NativePlayPage";
@@ -175,6 +177,11 @@ export default function NativeMobileShell({ children }: NativeMobileShellProps) 
         </div>
         <div className="mt-2 h-px w-full bg-gradient-to-r from-transparent via-fuchsia-400/35 to-cyan-300/35" />
       </header>
+
+      <div className="relative z-40 flex min-h-12 shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-slate-950/80 px-3 py-1" data-native-utility-toolbar aria-label="Help, community and mobile alerts" role="toolbar">
+        <AppErrorBoundary scope="native-alert-control" optional><div className="[&_svg]:hidden [&_button]:min-h-11" data-native-alert-control><PushNotificationControl /></div></AppErrorBoundary>
+        <AppErrorBoundary scope="FloatingSupportWidget" optional><FloatingSupportWidget docked /></AppErrorBoundary>
+      </div>
 
       <main
         className="arena-page-frame relative z-10 min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain pb-[calc(env(safe-area-inset-bottom,0px)+7.2rem)]"

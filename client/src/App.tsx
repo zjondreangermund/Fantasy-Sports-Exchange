@@ -239,7 +239,7 @@ function AppContent() {
   if (window.location.pathname.replace(/\/$/, "") === "/install") return <React.Suspense fallback={<RouteFallback />}><InstallPage /></React.Suspense>;
   if (isLoading) return <div className="flex min-h-screen items-center justify-center bg-background"><div className="flex flex-col items-center gap-4"><Skeleton className="h-12 w-12 rounded-md" /><Skeleton className="h-4 w-32" /></div></div>;
   if (!user) { const pathname = window.location.pathname || "/"; return <PageScene variant={routeToPageSceneVariant(pathname, false)} className="min-h-screen"><PublicRouter /></PageScene>; }
-  return <><AuthenticatedApp /><AppErrorBoundary scope="FloatingSupportWidget" optional><FloatingSupportWidget /></AppErrorBoundary></>;
+  return <><AuthenticatedApp />{!isNativeMobileApp()?<AppErrorBoundary scope="FloatingSupportWidget" optional><FloatingSupportWidget /></AppErrorBoundary>:null}</>;
 }
 
 export default function App() {
