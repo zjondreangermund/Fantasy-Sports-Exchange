@@ -1,4 +1,4 @@
-import { fixtureMatchesTab, newerFixture } from "../../shared/fixture-display.js";
+import { fixtureMatchesTab, newerFixture, sameFootballFixture } from "../../shared/fixture-display.js";
 import {resolveFixtureAvailability} from "../../shared/fixture-availability.js";
 import { normalizeFootballData } from "../../shared/football-data.js";
 import type { Express } from "express";
@@ -212,43 +212,8 @@ function normalizeFixture(item: any) {
 
 const LIVE_FIXTURE_STATUSES = new Set(["1H", "HT", "2H", "ET", "BT", "P", "LIVE", "INT"]);
 
-function clubMatchKey(value: unknown) {
-  const name = String(value || "")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/&/g, " and ")
-    .replace(/[^a-z0-9]+/g, " ")
-    .replace(/\b(?:football club|fc|afc)\b/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  const aliases: Record<string, string> = {
-    "man city": "manchester city",
-    "man utd": "manchester united",
-    "newcastle": "newcastle united",
-    "west ham": "west ham united",
-    "leeds": "leeds united",
-    "spurs": "tottenham hotspur",
-    "tottenham": "tottenham hotspur",
-    "wolves": "wolverhampton wanderers",
-    "wolverhampton": "wolverhampton wanderers",
-    "brighton": "brighton and hove albion",
-    "brighton hove albion": "brighton and hove albion",
-    "bournemouth": "bournemouth",
-    "nott m forest": "nottingham forest",
-    "nottm forest": "nottingham forest",
-    "nott forest": "nottingham forest",
-  };
-  return aliases[name] || name;
-}
-
 function matchesLiveFixture(left: any, right: any) {
-  const sameHome = clubMatchKey(left?.homeTeam?.name) === clubMatchKey(right?.homeTeam?.name);
-  const sameAway = clubMatchKey(left?.awayTeam?.name) === clubMatchKey(right?.awayTeam?.name);
-  if (!sameHome || !sameAway) return false;
-  const leftKickoff = new Date(left?.kickoffTime || 0).getTime();
-  const rightKickoff = new Date(right?.kickoffTime || 0).getTime();
-  return !leftKickoff || !rightKickoff || Math.abs(leftKickoff - rightKickoff) <= 3 * 60 * 60 * 1000;
+  return sameFootballFixture(left, right);
 }
 
 function normalizeSavedFixture(row: any) {

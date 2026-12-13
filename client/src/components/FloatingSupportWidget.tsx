@@ -143,7 +143,7 @@ function MarketplaceListingActivity() {
   );
 }
 
-export default function FloatingSupportWidget() {
+export default function FloatingSupportWidget({docked=false}:{docked?:boolean}={}) {
   const [open, setOpen] = useState(false);
   const pageVisible=usePageVisible();
   const panelRef=useRef<HTMLDivElement>(null);
@@ -594,7 +594,7 @@ export default function FloatingSupportWidget() {
         </Card>
         </div>}</PopupPortal> : null}
 
-      {!open?<div className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] right-3 z-[90] sm:bottom-4 sm:right-4" data-chat-launchers>
+      {!open?<div className={docked?"[&_button]:min-h-11 [&_button]:min-w-11":"fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] right-3 z-[90] sm:bottom-4 sm:right-4"} data-chat-launchers>
       <div className="flex justify-end gap-2"><Button size="icon" aria-label="Open Arena help" className="h-10 w-10 rounded-full border border-violet-200/20 bg-violet-500/75 shadow-xl backdrop-blur-xl hover:bg-violet-400 sm:h-11 sm:w-11" onClick={() => { setMode("help"); setOpen(true); }}><HelpCircle className="h-4 w-4" /></Button><Button size="icon" aria-label="Open Community Live" className="relative h-11 w-11 rounded-full border border-cyan-200/25 bg-cyan-400/80 text-slate-950 shadow-xl backdrop-blur-xl hover:bg-cyan-300 sm:h-12 sm:w-12" onClick={() => { if (latestMention && !open) { void openCommunityMention(latestMention); return; } setMode("community"); setOpen((value) => mode === "community" ? !value : true); }}>{open && mode === "community" ? <Bot className="h-5 w-5" /> : <MessageCircle className="h-5 w-5" />}{(unreadMentions.length || unreadCount) && !(open && mode === "community") ? <span className={`absolute -right-1 -top-1 min-w-5 rounded-full px-1 text-[10px] font-black leading-5 text-white ${unreadMentions.length ? "bg-amber-500" : "bg-rose-500"}`}>{Math.min(99, unreadMentions.length || unreadCount)}</span> : null}</Button></div>
       </div>:null}
     </>

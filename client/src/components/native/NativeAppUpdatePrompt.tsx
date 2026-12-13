@@ -1,7 +1,6 @@
 import {PopupPortal} from "../ui/popup-portal";
 import * as React from "react";
 import { Loader2, RefreshCw, ShieldCheck, Sparkles, X } from "lucide-react";
-import PushNotificationControl from "../PushNotificationControl";
 import { useNativeFullRouteBridge } from "./NativeFullRouteBridge";
 
 const RELEASES_API = "/api/android/releases/latest";
@@ -160,10 +159,6 @@ export default function NativeAppUpdatePrompt() {
 
   return (
     <>
-      <div className="absolute right-[4.45rem] top-[calc(env(safe-area-inset-top,0px)+0.72rem)] z-[65] [&_span]:hidden" data-native-alert-control>
-        <PushNotificationControl />
-      </div>
-
       {showUpdate && release ? (
         <PopupPortal><div className="absolute inset-0 z-[120] flex items-end bg-black/75 px-3 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] pt-8 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Fantasy Arena app update">
           <section className="relative w-full overflow-hidden rounded-[2rem] border border-cyan-300/20 bg-[#0a0d1c] p-5 shadow-[0_2rem_6rem_rgba(0,0,0,.7)]">

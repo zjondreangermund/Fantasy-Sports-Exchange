@@ -1,3 +1,4 @@
+import "./test-home-matchday.mjs";
 import "./verify-manual-open-live-scoring.mjs";
 import fs from "node:fs";
 import ts from "typescript";
