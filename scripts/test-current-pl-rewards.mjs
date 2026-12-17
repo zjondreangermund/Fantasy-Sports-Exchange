@@ -39,8 +39,11 @@ try{
  await pg.exec("UPDATE app.players SET status='i' WHERE id=3; INSERT INTO app.real_life_player_loans VALUES(8,true);");
  await pg.query("INSERT INTO app.api_football_transfers VALUES(509,999,current_date,now())");
  for(const p of directory)await pg.query('INSERT INTO app.api_football_players VALUES($1,$2,$3,$4,$5)',[p.apiPlayerId,p.apiTeamId,p.season,p.active,p.updatedAt]);
- const execute=async statement=>{const query=dialect.sqlToQuery(statement);return pg.query(query.sql,query.params);};
- const db={execute,transaction:fn=>pg.transaction(async tx=>fn({execute:statement=>{const query=dialect.sqlToQuery(statement);return tx.query(query.sql,query.params);}}))};globalThis.__mintFixture.db=db;
+ // Freeze the recovery-window fixture, not the production deadline or live clock.
+ let recoveryFixtureNow='2026-11-30T12:00:00Z';
+ const fixtureSql=statement=>{const query=dialect.sqlToQuery(statement);if(query.sql.includes('WITH account AS')&&query.sql.includes('app.weekly_reward_recovery'))query.sql=query.sql.replaceAll('now()',`TIMESTAMPTZ '${recoveryFixtureNow}'`);return query;};
+ const execute=async statement=>{const query=fixtureSql(statement);return pg.query(query.sql,query.params);};
+ const db={execute,transaction:fn=>pg.transaction(async tx=>fn({execute:statement=>{const query=fixtureSql(statement);return tx.query(query.sql,query.params);}}))};globalThis.__mintFixture.db=db;
  const stubs={notifications:'export const ensureNotificationsSchema=async()=>{};export const createNotificationOnce=async()=>true;',db:'export const db=globalThis.__mintFixture.db;',fpl:'export const fplApi={mintBootstrap:async()=>globalThis.__mintFixture.bootstrap()};',directory:`export const apiFootballSeasonNow=()=>globalThis.__mintFixture.season;export const apiFootballPhotoUrl=(id)=>id>0?'https://media.api-sports.io/football/players/'+id+'.png':'';export const loadApiFootballPlayerDirectory=async()=>globalThis.__mintFixture.directory();export const resolveApiFootballPlayer=(p,dir)=>dir.find(x=>x.name.toLowerCase()===p.name.toLowerCase()&&x.team===p.team)||null;`};
  await build({entryPoints:['server/services/currentPremierLeagueMintPool.ts','server/services/dailyLoginReward.ts','server/services/freeCupPrizes.ts','server/services/commonCollectionPolicy.ts','server/services/commonCollectionCapSchema.ts','server/services/commonEntryPolicy.ts','server/services/weeklyRewardOutageRecovery.ts'],outdir:temp,outbase:'.',outExtension:{'.js':'.mjs'},bundle:true,platform:'node',format:'esm',plugins:[{name:'mint-fixtures',setup(b){for(const [filter,name] of [[/\/notifications\.js$/,'notifications'],[/\/db\.js$/,'db'],[/\/fplApi\.js$/,'fpl'],[/\/apiFootballPlayerDirectory\.js$/,'directory']])b.onResolve({filter},args=>args.importer.includes('node_modules')?undefined:({path:name,namespace:'fixture'}));b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:stubs[a.path],loader:'js'}));}}]});
  const {currentPremierLeagueMintIds,currentPremierLeagueOwnedIds}=await import(path.join(temp,'server/services/currentPremierLeagueMintPool.mjs'));const {claimDailyLoginReward}=await import(path.join(temp,'server/services/dailyLoginReward.mjs'));
@@ -159,9 +162,12 @@ try{
  assert.deepEqual((await pg.query("SELECT id FROM app.player_cards WHERE owner_id='impossible' ORDER BY id")).rows.map(c=>c.id),impossibleKeep);
  console.log('Impossible squad fallback verified: exact ten, normal-mode and protected-card enforcement, feasible-account denial, and explicit collection-only confirmation.');
  // Expired November rewards offer the same opt-in replacement at ten.
- await pg.exec("ALTER TABLE app.users ADD COLUMN is_banned boolean default false; INSERT INTO app.users VALUES('recovery',now()-interval '30 days',false)");
+ await pg.exec("ALTER TABLE app.users ADD COLUMN is_banned boolean default false; INSERT INTO app.users VALUES('recovery','2026-10-30T12:00:00Z',false)");
  for(let i=0;i<11;i++)await pg.query("INSERT INTO app.player_cards(player_id,owner_id,rarity,level,xp,for_sale) VALUES(5,'recovery','common',6,250,false)");
  const {getOutageRecoveryStatus,claimOutageWeeklyCard}=await import(path.join(temp,'server/services/weeklyRewardOutageRecovery.mjs'));
+ recoveryFixtureNow='2026-12-10T12:00:00Z';
+ assert.equal((await getOutageRecoveryStatus('recovery')).pendingWindows.length,0,'expired recovery stays closed');
+ recoveryFixtureNow='2026-11-30T12:00:00Z';
  const recoveryStatus=await getOutageRecoveryStatus('recovery');assert(recoveryStatus.pendingWindows.length>0);
  const recoveryWindow=recoveryStatus.pendingWindows[0];
  await assert.rejects(claimOutageWeeklyCard('recovery',recoveryWindow),/Choose your 10/);
