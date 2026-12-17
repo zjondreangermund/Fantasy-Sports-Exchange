@@ -273,7 +273,8 @@ export default function NativePlayPage() {
       const position = cardPosition(card);
       const positionOk = activeSlot === 4 ? utilityPosition(position) : position === currentSlot.position;
       if (!positionOk || card.forSale || !isPremierLeague(card) || usedInTournament.has(id)) return false;
-      if (!policy || !isRarityEnabled(policy, card.rarity) || !isCardRarityAllowedInTournament(card.rarity, selectedTier)) return false;
+      if (!policy || !isRarityEnabled(policy, card.rarity)) return false;
+      if (!isCardRarityAllowedInTournament(card.rarity, selectedTier)) return false;
       if (selectedIds.includes(id) && id !== currentId) return false;
       const playerId = Number(card.playerId);
       if (selectedPlayerIds.has(playerId) && playerId !== currentPlayerId) return false;

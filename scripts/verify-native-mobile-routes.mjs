@@ -155,15 +155,16 @@ expect(play.includes('grid grid-cols-2 gap-2 sm:grid-cols-3'), "All five captain
 const submitStart=play.indexOf("  const submitEntry = () => {");
 const submitEnd=play.indexOf("  const pinMutation",submitStart);
 const submitSource=play.slice(submitStart,submitEnd);
-function exerciseNativeEntry(complete,captainId,selectedIds,pending=false) {
+function exerciseNativeEntry(complete,captainId,selectedIds,pending=false,rarityEnabled=true) {
   let issue="",prompt=false,posts=0,scrolls=0;
   const lock={current:false};
   const mutation={isPending:pending,mutate:()=>{posts++;}};
-  const run=new Function("complete","captainId","selectedIds","submissionLock","joinMutation","setEntryIssue","setCaptainPrompt","captainSectionRef",submitSource+";return submitEntry;");
-  const submit=run(complete,captainId,selectedIds,lock,mutation,v=>{issue=v;},v=>{prompt=v;},{current:{scrollIntoView:()=>{scrolls++;}}});
+  const run=new Function("complete","captainId","selectedIds","submissionLock","joinMutation","setEntryIssue","setCaptainPrompt","captainSectionRef","policy","isRarityEnabled","selectedTier","selectedCards",submitSource+";return submitEntry;");
+  const submit=run(complete,captainId,selectedIds,lock,mutation,v=>{issue=v;},v=>{prompt=v;},{current:{scrollIntoView:()=>{scrolls++;}}},{common:rarityEnabled},(policy,rarity)=>policy[rarity]===true,"common",selectedIds.map(()=>({rarity:"common"})));
   submit();submit();
   return {issue,prompt,posts,scrolls};
 }
+expect(exerciseNativeEntry(true,1,[1,2,3,4,5],false,false).posts===0,"Paused rarity cannot submit from stale mobile selection");
 const noCaptain=exerciseNativeEntry(true,null,[1,2,3,4,5]);
 expect(noCaptain.posts===0 && noCaptain.prompt && noCaptain.issue.includes("Team not submitted"),"Missing captain must show an inline explanation, not submit");
 expect(exerciseNativeEntry(false,1,[1,2]).posts===0,"Incomplete teams must never submit");
