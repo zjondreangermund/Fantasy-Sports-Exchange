@@ -322,11 +322,10 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         const ranked = await rankCompetitionEntries(storage, rawEntries);
         const entries = await Promise.all(ranked.map(async (entry: any) => { const user = await storage.getUser(entry.userId); return { ...entry, userName: user?.managerTeamName || user?.name || user?.email || "Manager" }; }));
         const submissionClosesAt = await getCompetitionSubmissionCloseAt(comp);
-        if (!isActiveRarity(comp.tier) && entries.length === 0 && !["completed", "cancelled"].includes(String(comp.status))) return null;
         const normalized = normalizeCompetitionRow({ ...comp, entryCount: entries.length });
-        return { ...normalized, submissionClosesAt, rarityPaused: !isActiveRarity(comp.tier), entryOpen: isActiveRarity(comp.tier) && comp.status === "open" && Date.now() < new Date(submissionClosesAt).getTime(), entries, entryCount: entries.length, winner: comp.status === "completed" && entries[0] ? { userId: entries[0].userId, userName: entries[0].userName, totalScore: Number(entries[0].totalScore || 0), prizeAmount: Number(entries[0].prizeAmount || 0), prizeCardId: entries[0].prizeCardId || null, tiebreak: entries[0].tiebreak || null } : null };
+        return { ...normalized, submissionClosesAt, entryOpen: comp.status === "open" && Date.now() < new Date(submissionClosesAt).getTime(), entries, entryCount: entries.length, winner: comp.status === "completed" && entries[0] ? { userId: entries[0].userId, userName: entries[0].userName, totalScore: Number(entries[0].totalScore || 0), prizeAmount: Number(entries[0].prizeAmount || 0), prizeCardId: entries[0].prizeCardId || null, tiebreak: entries[0].tiebreak || null } : null };
       }));
-      return res.json(rows.filter(Boolean));
+      return res.json(rows.filter(row => isActiveRarity(row.tier) || row.entryCount > 0 || ["completed", "cancelled"].includes(String(row.status))).map(row => ({ ...row, rarityPaused: !isActiveRarity(row.tier), entryOpen: isActiveRarity(row.tier) && row.entryOpen })));
     } catch (error: any) { console.error("Failed to fetch competitions:", error); return res.status(500).json({ message: "Failed to fetch tournaments" }); }
   });
 
