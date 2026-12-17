@@ -1,3 +1,5 @@
+import { useRarityAvailability } from "../../hooks/use-rarity-availability";
+import { isRarityEnabled } from "../../../../shared/rarity-availability";
 import {PopupPortal} from "../ui/popup-portal";
 import * as React from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -153,6 +155,10 @@ export default function NativePlayPage() {
   const { toast } = useToast();
   const [tab, setTab] = React.useState<Tab>("cups");
   const [rarity, setRarity] = React.useState<TournamentRarity>("common");
+  const availability = useRarityAvailability();
+  const policy = availability.data?.enabled;
+  const activeRarities = rarities.filter(r => policy && isRarityEnabled(policy, r));
+  React.useEffect(() => { if (activeRarities.length && !activeRarities.includes(rarity)) setRarity(activeRarities[0]); }, [policy, rarity]);
   const [selected, setSelected] = React.useState<Tournament | null>(null);
   const [selectedIds, setSelectedIds] = React.useState<Array<number | null>>([null, null, null, null, null]);
   const [activeSlot, setActiveSlot] = React.useState(0);
@@ -214,13 +220,13 @@ export default function NativePlayPage() {
 
   const shown = React.useMemo(() => publicCompetitions
     .filter((item) => Number(item.gameWeek ?? item.game_week ?? 0) === currentGameweek)
-    .filter((item) => normalizeTournamentRarity(item.tier) === rarity)
+    .filter((item) => policy && isRarityEnabled(policy, item.tier) && normalizeTournamentRarity(item.tier) === rarity)
     .filter((item) => !["completed", "cancelled"].includes(String(item.status || "").toLowerCase()))
     .sort((a, b) => {
       const aOpen = String(a.status || "") === "open" ? 1 : 0;
       const bOpen = String(b.status || "") === "open" ? 1 : 0;
       return bOpen - aOpen || Number(a.entryFee || 0) - Number(b.entryFee || 0);
-    }), [currentGameweek, publicCompetitions, rarity]);
+    }), [currentGameweek, publicCompetitions, rarity, policy]);
 
   const competitionById = React.useMemo(
     () => new Map(competitions.map((item) => [Number(item.id), item])),
@@ -267,7 +273,7 @@ export default function NativePlayPage() {
       const position = cardPosition(card);
       const positionOk = activeSlot === 4 ? utilityPosition(position) : position === currentSlot.position;
       if (!positionOk || card.forSale || !isPremierLeague(card) || usedInTournament.has(id)) return false;
-      if (!isCardRarityAllowedInTournament(card.rarity, selectedTier)) return false;
+      if (!policy || !isRarityEnabled(policy, card.rarity) || !isCardRarityAllowedInTournament(card.rarity, selectedTier)) return false;
       if (selectedIds.includes(id) && id !== currentId) return false;
       const playerId = Number(card.playerId);
       if (selectedPlayerIds.has(playerId) && playerId !== currentPlayerId) return false;
@@ -275,7 +281,7 @@ export default function NativePlayPage() {
       const haystack = `${card.player?.name || ""} ${card.player?.team || ""} ${card.rarity || ""}`.toLowerCase();
       return haystack.includes(needle);
     }).sort((a, b) => Number((b as any).currentGameweekPoints || 0) - Number((a as any).currentGameweekPoints || 0));
-  }, [activeSlot, cardById, cards, currentSlot.position, search, selected, selectedCards, selectedIds, selectedTier, usedInTournament]);
+  }, [activeSlot, cardById, cards, currentSlot.position, search, selected, selectedCards, selectedIds, selectedTier, usedInTournament, policy]);
 
   const openTournament = React.useCallback((tournament: Tournament) => {
     if (String(tournament.status || "").toLowerCase() !== "open" || tournament.entryOpen === false) {
@@ -329,6 +335,7 @@ export default function NativePlayPage() {
 
   const submitEntry = () => {
     if (submissionLock.current || joinMutation.isPending) return;
+    if (!policy || !isRarityEnabled(policy, selectedTier) || selectedCards.some(card => !card || !isRarityEnabled(policy, card.rarity))) { setEntryIssue("This rarity is paused or its availability cannot be verified."); return; }
     setEntryIssue("");
     if (!complete) { setEntryIssue("Complete all five eligible positions and satisfy the tournament rarity rule before entering."); return; }
     if (!captainId || !selectedIds.includes(captainId)) {
@@ -380,7 +387,7 @@ export default function NativePlayPage() {
       {tab === "cups" ? (
         <>
           <div className="-mx-3 mt-3 flex gap-2 overflow-x-auto px-3 pb-2 [scrollbar-width:none]">
-            {rarities.map((item) => {
+            {activeRarities.map((item) => {
               const tone = rarityTone[item];
               return <button key={item} onClick={() => setRarity(item)} className={`shrink-0 rounded-full border px-3 py-2 text-[10px] font-black uppercase tracking-[.12em] ${tone.border} ${tone.soft} ${tone.text} ${rarity === item ? `${tone.glow} opacity-100` : "opacity-55"}`}>{item}</button>;
             })}

@@ -1,3 +1,5 @@
+import { useRarityAvailability } from "../../hooks/use-rarity-availability";
+import { isRarityEnabled } from "../../../../shared/rarity-availability";
 import {PopupPortal} from "../ui/popup-portal";
 import * as React from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -86,6 +88,9 @@ export default function NativeCardTradeSheet({
   const { toast } = useToast();
   const [mode, setMode] = React.useState<Mode>("actions");
   const rarity = String(card.rarity || "common").toLowerCase();
+  const availability = useRarityAvailability();
+  const policy = availability.data?.enabled;
+  const rarityActive = Boolean(policy && isRarityEnabled(policy, rarity));
   const saleFloor = getMarketplaceFloorPrice(rarity);
   const [salePrice, setSalePrice] = React.useState(Math.max(Number(card.price || 0), saleFloor || 0));
   const [gameweeks, setGameweeks] = React.useState(1);
@@ -119,8 +124,8 @@ export default function NativeCardTradeSheet({
   const saleNet = Math.round((Math.max(0, salePrice) - saleFee) * 100) / 100;
   const tradable = isMarketplaceTradableRarity(rarity);
   const loanRarity = Boolean(normalizeLoanRarity(rarity));
-  const canSell = tradable && !activeBorrow && !activeLenderReservation && !openLoanListing;
-  const canLoan = loanRarity && !card.forSale && !activeBorrow && !activeLenderReservation && !openLoanListing;
+  const canSell = rarityActive && tradable && !activeBorrow && !activeLenderReservation && !openLoanListing;
+  const canLoan = rarityActive && loanRarity && !card.forSale && !activeBorrow && !activeLenderReservation && !openLoanListing;
 
   React.useEffect(() => {
     setMode("actions");
