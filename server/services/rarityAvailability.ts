@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm";
+import { isRarityEnabled } from "../../shared/rarity-availability.js";
 import { pool } from "../db.js";
 import { CARD_RARITIES, INITIAL_RARITY_AVAILABILITY, type CardRarity, type RarityAvailabilityRecord } from "../../shared/rarity-availability.js";
 
@@ -56,4 +58,23 @@ export async function setRarityAvailability(rarity: CardRarity, enabled: boolean
     await client.query("ROLLBACK");
     throw error;
   } finally { client.release(); }
+}
+
+/** Take a shared policy row lock inside the same transaction as the new obligation.
+ * Admin updates cannot race a committed wallet debit or entry. Settlement and
+ * existing entitlements intentionally do not use this guard.
+ */
+export async function assertRaritiesEnabledInTransaction(tx: any, rarities: readonly unknown[]): Promise<void> {
+  await ensureSchema();
+  const result = await tx.execute(sql`SELECT enabled, revision, updated_at FROM app.rarity_availability WHERE singleton = true FOR SHARE`);
+  const current = record(result.rows?.[0]);
+  for (const rarity of rarities) if (!isRarityEnabled(current.enabled, rarity)) throw new Error(`${String(rarity)} rarity is currently paused.`);
+}
+export async function assertRarityEnabled(rarity: unknown): Promise<void> {
+  const current = await getRarityAvailability();
+  if (!isRarityEnabled(current.enabled, rarity)) throw new Error(`${String(rarity)} rarity is currently paused.`);
+}
+export async function activeRarityFilter(): Promise<(rarity: unknown) => boolean> {
+  const current = await getRarityAvailability();
+  return rarity => isRarityEnabled(current.enabled, rarity);
 }

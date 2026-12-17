@@ -1,3 +1,4 @@
+import { assertRaritiesEnabledInTransaction, activeRarityFilter } from "../services/rarityAvailability.js";
 import {tournamentPlayerPosition} from "../../shared/tournament-position.js";
 import type { Express } from "express";
 import { sql } from "drizzle-orm";
@@ -200,7 +201,8 @@ export function registerLoanMarketRoutes(app: Express, deps: RegisterLoanMarketR
         loadApiFootballPlayerDirectory().catch(() => []),
       ]);
       const fplIndex = buildFplPlayerIndex(bootstrap || {});
-      const loans = rowsOf(result).map((row: any) => {
+      const isActiveRarity = await activeRarityFilter();
+      const loans = rowsOf(result).filter((row: any) => isActiveRarity(row.rarity)).map((row: any) => {
         const storedPlayer = {
           id: row.player_id, name: row.player_name, team: row.team, position: row.position,
           league: row.league, fplId: row.fpl_id, code: row.code, photo: row.photo,
@@ -303,6 +305,7 @@ export function registerLoanMarketRoutes(app: Express, deps: RegisterLoanMarketR
         `))[0];
         if (temporaryReplacement?.id) throw new Error("A temporary loan replacement cannot be sold, loaned or transferred");
 
+        await assertRaritiesEnabledInTransaction(tx, [card.rarity]);
         const normalizedRarity = normalizeLoanRarity(String(card.rarity || ""));
         if (!normalizedRarity) throw new Error("Common cards cannot be loaned");
 
@@ -386,6 +389,7 @@ export function registerLoanMarketRoutes(app: Express, deps: RegisterLoanMarketR
           return;
         }
 
+        await assertRaritiesEnabledInTransaction(tx, [loan.rarity]);
         if (ownerId === borrowerId) throw new Error("You cannot loan your own card");
         if (String(loan.player_league || "").toLowerCase() !== "premier league" || String(loan.player_status || "").toLowerCase() === "departed") {
           throw new Error("This player is no longer in the Premier League and the loan cannot be accepted");

@@ -1,3 +1,6 @@
+import { useRarityAvailability } from "../hooks/use-rarity-availability";
+import { isRarityEnabled } from "../../../shared/rarity-availability";
+import { useEffect as useRarityEffect } from "react";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
@@ -63,6 +66,9 @@ export default function PrizeVaultPage() {
     return rarities.includes(requested) ? requested : "rare";
   });
   const [selectedId, setSelectedId] = useState("");
+  const availability = useRarityAvailability();
+  const activeRarities = rarities.filter(r => availability.data && isRarityEnabled(availability.data.enabled, r));
+  useRarityEffect(() => { if (activeRarities.length && !activeRarities.includes(rarity)) { setRarity(activeRarities[0]); setSelectedId(""); } }, [availability.data, rarity]);
 
   const { data, isLoading } = useQuery<VaultPayload>({
     queryKey: ["/api/prize-vault"],
@@ -71,10 +77,11 @@ export default function PrizeVaultPage() {
       if (!response.ok) throw new Error("Failed to load Prize Vault");
       return response.json();
     },
+    refetchInterval: 15000, refetchOnWindowFocus: true,
   });
 
   const all = Array.isArray(data?.items) ? data.items : [];
-  const cards = data?.ladders?.[rarity]?.items || all.filter((item) => item.rarity === rarity);
+  const cards = activeRarities.includes(rarity) ? (data?.ladders?.[rarity]?.items || all.filter((item) => item.rarity === rarity)) : [];
   const selected = useMemo(
     () => cards.find((item) => item.id === selectedId) || cards.find((item) => item.currentPrize) || cards[0],
     [cards, selectedId],
@@ -109,7 +116,7 @@ export default function PrizeVaultPage() {
           </div>
 
           <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:overflow-x-auto sm:pb-1">
-            {rarities.map((key) => {
+            {activeRarities.map((key) => {
               const currentTheme = theme[key];
               const row = data?.summary?.[key];
               const floor = Number(row?.entryFee || floorPrices[key]);

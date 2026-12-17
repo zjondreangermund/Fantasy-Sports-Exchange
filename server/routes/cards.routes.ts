@@ -1,3 +1,4 @@
+import { assertRarityEnabled } from "../services/rarityAvailability.js";
 import {tournamentPlayerPosition} from "../../shared/tournament-position.js";
 import type { Express } from "express";
 import { and, desc, eq, sql } from "drizzle-orm";
@@ -508,6 +509,7 @@ export function registerCardsRoutes(app: Express, deps: RegisterCardsRoutesDeps)
       const card = await storage.getPlayerCard(cardId);
       if (!card) return res.status(404).json({ message: "Card not found" });
       if (String(card.ownerId || "") !== userId) return res.status(403).json({ message: "You do not own this card" });
+      await assertRarityEnabled(card.rarity);
       if (!isMarketplaceTradableRarity(String(card.rarity))) return res.status(400).json({ message: "Common cards cannot be sold" });
       const floor = getMarketplaceFloorPrice(String(card.rarity));
       if (floor > 0 && price < floor) return res.status(400).json({ message: `Minimum price for ${card.rarity} cards is N$${floor}` });

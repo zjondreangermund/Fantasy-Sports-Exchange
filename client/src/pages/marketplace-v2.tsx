@@ -1,3 +1,6 @@
+import { useRarityAvailability } from "../hooks/use-rarity-availability";
+import { isRarityEnabled } from "../../../shared/rarity-availability";
+import { useEffect as useRarityEffect } from "react";
 import { useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
@@ -113,6 +116,9 @@ export default function MarketplaceV2Page() {
   const [marketMode, setMarketMode] = useState<MarketMode>(() => initialMarketMode());
   const [search, setSearch] = useState("");
   const [rarity, setRarity] = useState("all");
+  const availability = useRarityAvailability();
+  const activeRarities = availability.data?.enabled;
+  useRarityEffect(() => { if (activeRarities && rarity !== "all" && !isRarityEnabled(activeRarities, rarity)) setRarity("all"); }, [activeRarities, rarity]);
   const [sortBy, setSortBy] = useState<SortMode>("performance");
   const [selected, setSelected] = useState<PlayerCardWithPlayer | null>(null);
   const [buying, setBuying] = useState<PlayerCardWithPlayer | null>(null);
@@ -187,7 +193,7 @@ export default function MarketplaceV2Page() {
     return source
       .filter((card) => {
         const fantasy = toFantasyCardData(card, { imageWidth: 320 });
-        return cardMatchesSearch(search, card, fantasy.name, fantasy.team, fantasy.club, fantasy.position) && (rarity === "all" || rarityOf(card) === rarity);
+        return Boolean(activeRarities && isRarityEnabled(activeRarities, rarityOf(card))) && cardMatchesSearch(search, card, fantasy.name, fantasy.team, fantasy.club, fantasy.position) && (rarity === "all" || rarityOf(card) === rarity);
       })
       .sort((a, b) => {
         if (sortBy === "priceAsc") return cardPrice(a) - cardPrice(b);
@@ -195,7 +201,7 @@ export default function MarketplaceV2Page() {
         if (sortBy === "rarity") return (rarityOrder[rarityOf(b)] || 0) - (rarityOrder[rarityOf(a)] || 0);
         return (officialPoints(b) ?? -1) - (officialPoints(a) ?? -1);
       });
-  }, [listings, search, rarity, sortBy]);
+  }, [listings, search, rarity, sortBy, activeRarities]);
 
   const avgPrice = filtered.length ? filtered.reduce((sum, card) => sum + cardPrice(card), 0) / filtered.length : 0;
   const premium = filtered.filter((card) => ["unique", "epic", "legendary"].includes(rarityOf(card))).length;
@@ -295,10 +301,10 @@ export default function MarketplaceV2Page() {
           >
             <option value="all">All Rarities</option>
             <option value="common">Common</option>
-            <option value="rare">Rare</option>
-            <option value="unique">Unique</option>
-            <option value="epic">Epic</option>
-            <option value="legendary">Legendary</option>
+            {activeRarities?.rare && <option value="rare">Rare</option>}
+            {activeRarities?.unique && <option value="unique">Unique</option>}
+            {activeRarities?.epic && <option value="epic">Epic</option>}
+            {activeRarities?.legendary && <option value="legendary">Legendary</option>}
           </select>
 
           <select

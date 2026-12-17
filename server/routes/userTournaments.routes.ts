@@ -1,3 +1,4 @@
+import { assertRarityEnabled } from "../services/rarityAvailability.js";
 import type { Express } from "express";
 import { sql } from "drizzle-orm";
 import { db } from "../db.js";
@@ -56,6 +57,7 @@ export function registerUserTournamentRoutes(app: Express, deps: RegisterUserTou
 
       if (!name) return res.status(400).json({ message: "Tournament name required" });
       if (!ALLOWED_RARITIES.has(tier)) return res.status(400).json({ message: "Invalid rarity tier" });
+      await assertRarityEnabled(tier);
       if (entryFee <= 0) return res.status(400).json({ message: "User-created tournaments are cash tournaments and require a paid entry fee. Free Card Cups are official admin tournaments." });
       const allowedPrices = allowedPricesForTier(tier);
       if (!allowedPrices.includes(entryFee)) return res.status(400).json({ message: `Choose an approved ${tier} entry price`, allowedPrices });
