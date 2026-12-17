@@ -1,3 +1,4 @@
+import AdminRarityAvailabilityPanel from "../components/admin/AdminRarityAvailabilityPanel";
 import AdminActivityExplorer, {type ActivityFocus} from "../components/admin/AdminActivityExplorer";
 import AdminEntryMonitor from "../components/admin/AdminEntryMonitor";
 import { useEffect, useMemo, useState } from "react";
@@ -298,6 +299,7 @@ export default function AdminPage() {
             <TabsTrigger value="notifications" className="min-h-11 rounded-full border border-white/15 bg-black/30 px-4 text-white"><Bell className="mr-2 h-4 w-4" />Notifications</TabsTrigger>
             <TabsTrigger value="support" className="min-h-11 rounded-full border border-white/15 bg-black/30 px-4 text-white">✉️ Support Inbox</TabsTrigger>
             <TabsTrigger value="finance" className="min-h-11 rounded-full border border-white/15 bg-black/30 px-4 text-white"><Wallet className="mr-2 h-4 w-4" />Finance</TabsTrigger>
+            <TabsTrigger value="rarities" className="min-h-11 rounded-full border border-white/15 bg-black/30 px-4 text-white">Card Rarity Control</TabsTrigger>
             <TabsTrigger value="ops" className="min-h-11 rounded-full border border-white/15 bg-black/30 px-4 text-white"><Building2 className="mr-2 h-4 w-4" />Ops</TabsTrigger>
           </TabsList>
 
@@ -414,6 +416,7 @@ export default function AdminPage() {
           </TabsContent>
 
           <TabsContent value="notifications" className="mt-4"><AdminNotificationAuditPanel onOpenUser={selectUser} /></TabsContent>
+          <TabsContent value="rarities" className="mt-4"><AdminRarityAvailabilityPanel /></TabsContent>
           <TabsContent value="support" className="mt-4"><AdminSupportInboxPanel /></TabsContent>
 
           <TabsContent value="finance" className="mt-4 grid gap-4 md:grid-cols-2">

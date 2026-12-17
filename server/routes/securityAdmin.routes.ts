@@ -1,3 +1,4 @@
+import { registerRarityAvailabilityRoutes } from "./rarityAvailability.routes.js";
 import type { Express } from "express";
 import {
   clearRateLimitBuckets,
@@ -28,6 +29,7 @@ export function registerSecurityAdminRoutes(app: Express, deps: RegisterSecurity
   // available during the production preview while retaining its own auth,
   // same-origin, moderation and rate-limit controls.
   registerCommunityChatV2Routes(app, { requireAuth, isAdmin });
+  registerRarityAvailabilityRoutes(app, { requireAuth, isAdmin });
 
   app.get("/api/security/status", async (req: any, res) => {
     try {
