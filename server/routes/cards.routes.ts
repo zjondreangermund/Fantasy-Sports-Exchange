@@ -295,7 +295,7 @@ export function registerCardsRoutes(app: Express, deps: RegisterCardsRoutesDeps)
       // when the FPL feed is temporarily unavailable rather than hiding stale
       // or absent data behind an apparently fresh zero.
       const isActiveRarity = await activeRarityFilter();
-      return res.json({ cards: enrichedCards.map(card => ({ ...card, rarityPaused: !isActiveRarity(card.rarity) })), scoreGameweek: currentGameweek, scoreUpdatedAt, scoreLiveAvailable: liveAvailable });
+      return res.json({ cards: enrichedCards.map((card: any) => ({ ...card, rarityPaused: !isActiveRarity(card.rarity) })), scoreGameweek: currentGameweek, scoreUpdatedAt, scoreLiveAvailable: liveAvailable });
     } catch (error: any) {
       console.error("Fetch my cards failed:", error);
       return res.status(500).json({ message: "Failed to fetch my cards" });
