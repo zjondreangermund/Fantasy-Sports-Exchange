@@ -1,3 +1,5 @@
+import { useRarityAvailability } from "../../hooks/use-rarity-availability";
+import { isRarityEnabled } from "../../../../shared/rarity-availability";
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
@@ -43,6 +45,10 @@ export default function NativeVaultPage() {
     return requested && rarities.includes(requested) ? requested : "rare";
   });
 
+  const availability = useRarityAvailability();
+  const policy = availability.data?.enabled;
+  const activeRarities = rarities.filter(r => policy && isRarityEnabled(policy, r));
+  React.useEffect(() => { if (activeRarities.length && !activeRarities.includes(rarity)) setRarity(activeRarities[0]); }, [policy, rarity]);
   const { data, isLoading } = useQuery<any>({
     queryKey: ["/api/prize-vault"],
     queryFn: async () => {
@@ -55,11 +61,12 @@ export default function NativeVaultPage() {
   });
 
   const items: VaultItem[] = React.useMemo(() => {
+    if (!policy || !isRarityEnabled(policy, rarity)) return [];
     const ladder = data?.ladders?.[rarity]?.items;
     if (Array.isArray(ladder)) return ladder;
     const all = Array.isArray(data?.items) ? data.items : [];
     return all.filter((item: any) => String(item?.rarity || "").toLowerCase() === rarity);
-  }, [data, rarity]);
+  }, [data, rarity, policy]);
   const summary = data?.summary?.[rarity] || {};
   const active = [...items].filter((item) => item.currentPrize || item.unlocked).sort((a, b) => Number(b.tierIndex || 0) - Number(a.tierIndex || 0))[0] || items[0];
   const entries = Number(summary.currentEntries ?? active?.currentEntries ?? 0);
@@ -103,7 +110,7 @@ export default function NativeVaultPage() {
       </section>
 
       <div className="-mx-3 mt-3 flex gap-2 overflow-x-auto px-3 pb-2 pt-1 [scrollbar-width:none]">
-        {rarities.map((item) => {
+        {activeRarities.map((item) => {
           const itemTheme = rarityTheme[item];
           const selected = rarity === item;
           return (

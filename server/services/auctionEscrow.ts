@@ -1,3 +1,4 @@
+import { assertRaritiesEnabledInTransaction, activeRarityFilter } from "./rarityAvailability.js";
 import { sql } from "drizzle-orm";
 import { db } from "../db.js";
 
@@ -404,7 +405,9 @@ export async function listActiveAuctions() {
     GROUP BY a.id, pc.id, p.id
     ORDER BY a.ends_at ASC NULLS LAST, a.id DESC
   `);
-  return rowsOf(result).map((row: any) => ({
+  const isActiveRarity = await activeRarityFilter();
+  return rowsOf(result).filter((row: any) => isActiveRarity(row.rarity) || Number(row.bidCount) > 0).map((row: any) => ({
+    rarityPaused: !isActiveRarity(row.rarity),
     ...row,
     card: {
       id: Number(row.cardId), rarity: row.rarity, serialId: row.serialId, ownerId: row.ownerId,
@@ -473,6 +476,7 @@ export async function createAuction(input: any) {
     if (!card) throw new Error("Card not found");
     if (String(card.owner_id || "") !== sellerId) throw new Error("You do not own this card");
     if (Boolean(card.for_sale)) throw new Error("Remove the card from the marketplace before auctioning it");
+    await assertRaritiesEnabledInTransaction(tx, [card.rarity]);
     if (String(card.rarity || "") === "common") throw new Error("Common cards cannot be auctioned");
 
     const existing = rowsOf(await tx.execute(sql`
@@ -516,8 +520,9 @@ export async function placeAuctionBid(input: any) {
     if (String(auction.seller_user_id || "") === bidderId) throw new Error("You cannot bid on your own auction");
     if ((await missingLegacyBidCount(tx, auctionId)) > 0) throw new Error("Auction escrow requires admin recovery before another bid");
 
-    const card = rowsOf(await tx.execute(sql`SELECT id, owner_id FROM app.player_cards WHERE id = ${Number(auction.card_id)} FOR UPDATE`))[0];
+    const card = rowsOf(await tx.execute(sql`SELECT id, owner_id, rarity::text AS rarity FROM app.player_cards WHERE id = ${Number(auction.card_id)} FOR UPDATE`))[0];
     if (!card || String(card.owner_id || "") !== String(auction.seller_user_id || "")) throw new Error("Auction card is no longer owned by the seller");
+    await assertRaritiesEnabledInTransaction(tx, [card.rarity]);
     await ensureAuctionCardLock(tx, auction);
 
     const winningBid = await getWinningBid(tx, auctionId);
@@ -563,6 +568,8 @@ export async function buyAuctionNow(input: any) {
     if (duplicate) return { ...duplicate, duplicate: true };
     if ((await missingLegacyBidCount(tx, auctionId)) > 0) throw new Error("Auction escrow requires admin recovery before buy now");
 
+    const rarityRow = rowsOf(await tx.execute(sql`SELECT rarity::text AS rarity FROM app.player_cards WHERE id = ${Number(auction.card_id)}`))[0];
+    await assertRaritiesEnabledInTransaction(tx, [rarityRow?.rarity]);
     await releaseHeldHolds(tx, auctionId, "buy_now_replaced");
     const created = await createHeldBid(tx, auction, buyerId, price);
     const transfer = await transferAuctionCard(tx, auction, buyerId);

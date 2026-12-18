@@ -1,3 +1,4 @@
+import { assertRaritiesEnabledInTransaction, assertRarityEnabled, activeRarityFilter } from "../services/rarityAvailability.js";
 import {leaderboardTotal,leaderboardRank} from "../services/leaderboardProjection.js";
 import { coalesceConcurrentRead } from "../services/concurrentRead.js";
 import {createTournamentPositionResolver} from "../services/tournamentPositions.js";
@@ -97,6 +98,7 @@ async function processMarketplacePurchase(buyerId: string, rawCardId: unknown, r
 
       const [card] = await tx.select().from(playerCards).where(eq(playerCards.id, resolvedCardId)).for("update");
       if (!card) throw new Error("Card does not exist or was already sold");
+      await assertRaritiesEnabledInTransaction(tx, [card.rarity]);
       if (!card.forSale) throw new Error("Card is not for sale");
       if (!isMarketplaceTradableRarity(String(card.rarity))) throw new Error("Common cards cannot be traded");
       const sellerId = String(card.ownerId || ""); const price = toMoney(card.price || 0);
@@ -145,6 +147,7 @@ export function registerMarketplaceRoutes(app: Express, deps: RegisterMarketplac
       const startDate = req.body?.startDate ? new Date(String(req.body.startDate)) : new Date(); const endDate = req.body?.endDate ? new Date(String(req.body.endDate)) : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
       const payout = distributionPreset(req.body?.prizeDistribution || req.body?.distribution, req.body?.prizeDistributionRules || req.body?.distributionRules);
       if (!name) return res.status(400).json({ message: "Tournament name required" }); if (!TOURNAMENT_RARITIES.has(tier)) return res.status(400).json({ message: "Invalid rarity tier" }); if (entryFee < 0) return res.status(400).json({ message: "Entry fee cannot be negative" }); if (!Number.isFinite(startDate.getTime()) || !Number.isFinite(endDate.getTime()) || endDate <= startDate) return res.status(400).json({ message: "Valid start and end dates required" });
+      await assertRarityEnabled(tier);
       const pin = visibility === "private" ? await generateUniqueTournamentPin() : null; const prizeRarity = tier === "common" ? "rare" : tier; const gameweekLabel = `GW ${gameWeek}`;
       const result = await db.execute(sql`insert into app.competitions (name, tier, entry_fee, status, game_week, start_date, end_date, prize_card_rarity, created_by_user_id, join_pin, visibility, max_entries, platform_fee_rate, platform_fee_total, prize_pool_total, prize_distribution, prize_distribution_rules, gameweek_label, fixture_window_start, fixture_window_end, reschedule_alerts_enabled) values (${name}, ${tier}, ${entryFee}, 'open', ${gameWeek}, ${startDate}, ${endDate}, ${prizeRarity}, ${userId}, ${pin}, ${visibility}, ${maxEntries}, ${TOURNAMENT_FEE_RATE}, 0, 0, ${payout.distribution}, ${JSON.stringify(payout.rules)}::jsonb, ${gameweekLabel}, ${startDate}, ${endDate}, true) returning *`);
       const rows = Array.isArray((result as any)?.rows) ? (result as any).rows : []; return res.json({ success: true, tournament: rows[0] || null, pin, prizeDistribution: payout.distribution, prizeDistributionRules: payout.rules });
@@ -439,7 +442,8 @@ export function registerMarketplaceRoutes(app: Express, deps: RegisterMarketplac
       const detailedScoringContext = await loadDetailedScoringContext(bootstrap || {}, currentGameweek).catch(() => null);
       const liveByElementId = new Map<number, any>((Array.isArray(liveData?.elements) ? liveData.elements : []).map((element: any): [number, any] => [Number(element.id), element]));
       const rows = Array.isArray((result as any)?.rows) ? (result as any).rows : [];
-      const listings = rows.map((row: any) => {
+      const isActiveRarity = await activeRarityFilter();
+      const listings = rows.filter((row: any) => isActiveRarity(row.rarity)).map((row: any) => {
         const storedPlayer = { id: row.player_id, name: row.player_name, team: row.player_team, position: row.player_position, imageUrl: row.player_image_url, fplId: row.player_fpl_id, code: row.player_code, photo: row.player_photo, webName: row.player_web_name, nationality: row.player_nationality, league: row.player_league, overall: row.player_overall, totalPoints: row.player_total_points, form: row.player_form };
         const matchedElement = fplIndex.resolve(storedPlayer);
         const canonical = matchedElement ? fplIndex.canonical(matchedElement) : null;

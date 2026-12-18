@@ -1,3 +1,4 @@
+import { activeRarityFilter } from "../services/rarityAvailability.js";
 import type { Express } from "express";
 import { sql } from "drizzle-orm";
 import { db } from "../db.js";
@@ -48,12 +49,13 @@ export function registerPrizeVaultRoutes(app: Express) {
         order by c.game_week asc, c.id asc
       `);
 
+      const isActiveRarity = await activeRarityFilter();
       const activeRows = rowsOf(result).filter((row) => {
         const gameWeek = Number(row.gameWeek || 0);
         const rarity = String(row.rarity || "common").toLowerCase();
         return Number.isFinite(gameWeek)
           && gameWeek > 0
-          && RARITIES.includes(rarity as (typeof RARITIES)[number]);
+          && RARITIES.includes(rarity as (typeof RARITIES)[number]) && isActiveRarity(rarity);
       });
 
       // Competitions defines the current gameweek as the earliest open/active
@@ -84,7 +86,7 @@ export function registerPrizeVaultRoutes(app: Express) {
       const summary: Record<string, any> = {};
       const items: any[] = [];
 
-      for (const rarity of RARITIES) {
+      for (const rarity of RARITIES.filter(isActiveRarity)) {
         const source = activeByRarity.get(rarity);
         const currentEntries = Math.max(0, Number(source?.entryCount || 0));
         const state = getActivePrizeForEntries(rarity, currentEntries);

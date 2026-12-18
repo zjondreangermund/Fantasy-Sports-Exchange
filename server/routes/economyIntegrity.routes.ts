@@ -1,3 +1,4 @@
+import { assertRaritiesEnabledInTransaction } from "../services/rarityAvailability.js";
 import { assertCommonEntryPolicy } from "../services/commonEntryPolicy.js";
 import { assertCommonCardsRemovable, lockCommonCollection } from "../services/commonCollectionPolicy.js";
 import {currentPremierLeagueMintIds} from "../services/currentPremierLeagueMintPool.js";
@@ -566,6 +567,7 @@ export function registerEconomyIntegrityRoutes(app: Express, deps: RegisterEcono
         if (!TOURNAMENT_UTILITY_POSITIONS.includes(utilityPosition as typeof TOURNAMENT_UTILITY_POSITIONS[number])) {
           throw new Error("Utility player must be an unused defender, midfielder or forward.");
         }
+        await assertRaritiesEnabledInTransaction(tx, [competition.tier, ...cards.map(card => card.rarity)]);
         const rarityValidation = validateTournamentRarityLineup(cards.map((card) => card.rarity), competition.tier);
         if (!rarityValidation.valid) throw new Error(rarityValidation.message);
 

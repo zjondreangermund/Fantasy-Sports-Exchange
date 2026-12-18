@@ -1,3 +1,5 @@
+import { useRarityAvailability } from "../hooks/use-rarity-availability";
+import { useEffect as useRarityEffect } from "react";
 import {currentArenaDisplayWeek} from "../lib/arena-current-gameweek";
 import CaptainRequiredDialog from "../components/CaptainRequiredDialog";
 import { useMemo, useState } from "react";
@@ -140,6 +142,9 @@ const entryLineupCardIds = (entry: CompetitionEntry) => {
 export default function CompetitionsVaultPage() {
   const { toast } = useToast();
   const [activeRarity, setActiveRarity] = useState<TournamentRarity>("common");
+  const availability = useRarityAvailability();
+  const activeRarities = rarityOrder.filter(r => availability.data?.enabled[r] === true);
+  useRarityEffect(() => { if (activeRarities.length && !activeRarities.includes(activeRarity)) setActiveRarity(activeRarities[0]); }, [availability.data, activeRarity]);
   const [gameweekFilter, setGameweekFilter] = useState<number | "current">("current");
   const [selected, setSelected] = useState<Tournament | null>(null);
   const [lineupSlots, setLineupSlots] = useState<Array<number | null>>(emptyLineup);
@@ -189,8 +194,8 @@ export default function CompetitionsVaultPage() {
   });
 
   const official = useMemo(
-    () => competitions.filter((c) => rarityOrder.includes(tier(c.tier)) && isPublicArenaTournament(c) && !["completed", "cancelled"].includes(String(c.status || "").toLowerCase())),
-    [competitions],
+    () => competitions.filter((c) => availability.data?.enabled[tier(c.tier)] === true && isPublicArenaTournament(c) && !["completed", "cancelled"].includes(String(c.status || "").toLowerCase())),
+    [competitions, availability.data],
   );
   const completedOfficial = useMemo(
     () => competitions.filter((c) => rarityOrder.includes(tier(c.tier)) && isPublicArenaTournament(c) && ["completed"].includes(String(c.status || "").toLowerCase())),
@@ -260,6 +265,7 @@ export default function CompetitionsVaultPage() {
       ? `Unavailable: this player is registered as ${position}; Utility requires DEF, MID or FWD.`
       : `Unavailable: this player is registered as ${position}; ${activePosition} is required in this slot.`;
     else if (card.forSale) reason = "Unavailable: listed on the marketplace.";
+    else if (availability.data?.enabled[tier(card.rarity)] !== true) reason = "This card rarity is paused.";
     else if (!isCardRarityAllowedInTournament(card.rarity, selectedTier)) reason = `Unavailable: ${String(card.rarity).toUpperCase()} rarity is not allowed in this ${selectedTier.toUpperCase()} tournament.`;
     else if (!isCurrentPremierLeagueCard(card)) reason = playerEligibilityMessage(card) || "Unavailable: this player is not currently eligible for a Premier League tournament.";
     else if (unavailableCardIds.has(cardId)) reason = "Unavailable: this card is already used in another entry in this tournament.";
@@ -278,7 +284,8 @@ export default function CompetitionsVaultPage() {
   const validLineup = lineupSlots.every(Boolean)
     && new Set(selectedIds).size === 5
     && selectedCards.every(Boolean)
-    && selectedCards.every((card) => card && !card.forSale && isCurrentPremierLeagueCard(card) && isCardRarityAllowedInTournament(card.rarity, selectedTier) && !unavailableCardIds.has(Number(card.id)))
+    && availability.data?.enabled[selectedTier] === true
+    && selectedCards.every((card) => card && availability.data?.enabled[tier(card.rarity)] === true && !card.forSale && isCurrentPremierLeagueCard(card) && isCardRarityAllowedInTournament(card.rarity, selectedTier) && !unavailableCardIds.has(Number(card.id)))
     && slotDefinitions.slice(0, 4).every((slot, index) => playerPosition(selectedCards[index]) === slot.position)
     && isUtilityPosition(playerPosition(selectedCards[4]))
     && new Set(selectedCards.map((card) => Number(card?.playerId))).size === 5
@@ -381,7 +388,7 @@ export default function CompetitionsVaultPage() {
 
         <section className="rounded-[2rem] border border-white/10 bg-white/[0.04] p-4 sm:p-5">
           <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
-            {rarityOrder.map((rarity) => {
+            {activeRarities.map((rarity) => {
               const t = rarityTheme[rarity];
               const count = official.filter((c) => Number(c.gameWeek || c.game_week) === Number(shownGw) && tier(c.tier) === rarity).length;
               const vaultEntries = Number(prizeVault?.summary?.[rarity]?.currentGameWeek) === Number(shownGw) ? Number(prizeVault?.summary?.[rarity]?.currentEntries || 0) : 0;
@@ -399,7 +406,7 @@ export default function CompetitionsVaultPage() {
         <section className="rounded-[2rem] border border-white/10 bg-white/[0.035] p-4"><h2 className="mb-4 text-xl font-black">My Private Tournaments</h2><TournamentCreatorHub /></section>
       </div>
 
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}><DialogContent className="border-white/10 bg-slate-950 text-white"><DialogHeader><DialogTitle>Create Private Tournament</DialogTitle></DialogHeader><div className="grid gap-3"><Input value={createForm.name} onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })} placeholder="Tournament name" /><select value={createForm.tier} onChange={(e) => setCreateForm({ ...createForm, tier: e.target.value, entryFee: String(({ common: 10, rare: 50, unique: 100, epic: 250, legendary: 500 } as any)[e.target.value]) })} className="rounded-md border border-white/10 bg-black/40 p-3">{rarityOrder.map((r) => <option key={r} value={r}>{r}</option>)}</select><Input type="number" value={createForm.entryFee} readOnly /><Input type="number" min="2" value={createForm.maxEntries} onChange={(e) => setCreateForm({ ...createForm, maxEntries: e.target.value })} placeholder="Maximum entrants" /><div className="rounded-xl border border-purple-300/20 bg-purple-500/10 p-3 text-sm text-purple-100">{getTournamentRarityRequirement(createForm.tier).description} Premier League cards only; submitted teams are final.</div></div><DialogFooter><Button variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button><Button onClick={() => createMutation.mutate()} disabled={createMutation.isPending}>{createMutation.isPending ? "Creating…" : "Create & Generate PIN"}</Button></DialogFooter></DialogContent></Dialog>
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}><DialogContent className="border-white/10 bg-slate-950 text-white"><DialogHeader><DialogTitle>Create Private Tournament</DialogTitle></DialogHeader><div className="grid gap-3"><Input value={createForm.name} onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })} placeholder="Tournament name" /><select value={createForm.tier} onChange={(e) => setCreateForm({ ...createForm, tier: e.target.value, entryFee: String(({ common: 10, rare: 50, unique: 100, epic: 250, legendary: 500 } as any)[e.target.value]) })} className="rounded-md border border-white/10 bg-black/40 p-3">{activeRarities.map((r) => <option key={r} value={r}>{r}</option>)}</select><Input type="number" value={createForm.entryFee} readOnly /><Input type="number" min="2" value={createForm.maxEntries} onChange={(e) => setCreateForm({ ...createForm, maxEntries: e.target.value })} placeholder="Maximum entrants" /><div className="rounded-xl border border-purple-300/20 bg-purple-500/10 p-3 text-sm text-purple-100">{getTournamentRarityRequirement(createForm.tier).description} Premier League cards only; submitted teams are final.</div></div><DialogFooter><Button variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button><Button onClick={() => createMutation.mutate()} disabled={createMutation.isPending}>{createMutation.isPending ? "Creating…" : "Create & Generate PIN"}</Button></DialogFooter></DialogContent></Dialog>
 
       <Dialog open={Boolean(selected)} onOpenChange={(open) => { if (!open) closeBuilder(); }}><DialogContent className="max-h-[94vh] w-[min(96vw,1280px)] max-w-7xl overflow-hidden border-white/10 bg-slate-950 p-0 text-white"><div className="flex max-h-[94vh] min-h-0 flex-col"><DialogHeader className="border-b border-white/10 px-5 py-4 sm:px-6"><DialogTitle>Enter {selected?.name}</DialogTitle><div className="mt-2 flex flex-wrap gap-2 text-xs text-white/55"><Badge className="bg-purple-500/15 text-purple-200">{selectedTier.toUpperCase()}</Badge><Badge className="bg-emerald-500/15 text-emerald-200"><ShieldCheck className="mr-1 h-3.5 w-3.5" />Premier League only</Badge><Badge className="bg-sky-500/15 text-sky-200"><Users className="mr-1 h-3.5 w-3.5" />Multiple teams allowed</Badge><Badge className="bg-amber-500/15 text-amber-100">{selectedRequirement.shortLabel}</Badge></div></DialogHeader>
         {selected ? <div className="grid min-h-0 flex-1 gap-0 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_minmax(420px,.72fr)] lg:overflow-hidden"><section className="min-w-0 border-b border-white/10 p-4 sm:p-5 lg:overflow-y-auto lg:border-b-0 lg:border-r"><div className="rounded-2xl border border-white/10 bg-white/5 p-4"><div className="text-[10px] font-black uppercase tracking-[.2em] text-purple-300">Step {activeSlot === null ? 5 : activeSlot + 1} of 5</div><h3 className="mt-1 text-xl font-black">{activeSlotTitle}</h3><p className="mt-1 text-sm text-white/50">Select GK, DEF, MID and FWD in order. The fifth Utility slot may use any unused outfield player: DEF, MID or FWD. {selectedRequirement.description}</p></div>

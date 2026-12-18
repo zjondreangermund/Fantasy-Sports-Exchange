@@ -1,3 +1,5 @@
+import { useRarityAvailability } from "../../hooks/use-rarity-availability";
+import { isRarityEnabled } from "../../../../shared/rarity-availability";
 import {PopupPortal} from "../ui/popup-portal";
 import * as React from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -125,6 +127,10 @@ export default function NativeMarketPage() {
   const [mode, setMode] = React.useState<MarketMode>(() => initialMarketMode());
   const [search, setSearch] = React.useState("");
   const [rarity, setRarity] = React.useState<(typeof rarities)[number]>("all");
+  const availability = useRarityAvailability();
+  const policy = availability.data?.enabled;
+  const activeRarities = rarities.filter(r => r === "all" || (policy && isRarityEnabled(policy, r)));
+  React.useEffect(() => { if (policy && rarity !== "all" && !isRarityEnabled(policy, rarity)) setRarity("all"); }, [policy, rarity]);
   const [sort, setSort] = React.useState<SortMode>("points");
   const [selected, setSelected] = React.useState<PlayerCardWithPlayer | null>(null);
   const [selectedLoan, setSelectedLoan] = React.useState<LoanListing | null>(null);
@@ -204,7 +210,7 @@ export default function NativeMarketPage() {
   const shown = React.useMemo(() => {
     const needle = search.trim().toLowerCase();
     return listings
-      .filter((card: any) => rarity === "all" || String(card.rarity || "common").toLowerCase() === rarity)
+      .filter((card: any) => policy && isRarityEnabled(policy, card.rarity) && (rarity === "all" || String(card.rarity || "common").toLowerCase() === rarity))
       .filter((card: any) => {
         if (!needle) return true;
         return `${card.player?.name || ""} ${card.player?.team || ""} ${card.player?.position || ""} ${card.rarity || ""} ${sellerClubName(card)}`.toLowerCase().includes(needle);
@@ -214,12 +220,12 @@ export default function NativeMarketPage() {
         if (sort === "high") return cardPrice(b) - cardPrice(a);
         return points(b) - points(a) || cardPrice(a) - cardPrice(b);
       });
-  }, [listings, rarity, search, sort]);
+  }, [listings, rarity, search, sort, policy]);
 
   const shownLoans = React.useMemo(() => {
     const needle = search.trim().toLowerCase();
     return [...loans]
-      .filter((loan) => rarity === "all" || String(loan.rarity || loan.card?.rarity || "common").toLowerCase() === rarity)
+      .filter((loan) => policy && isRarityEnabled(policy, loan.rarity || loan.card?.rarity) && (rarity === "all" || String(loan.rarity || loan.card?.rarity || "common").toLowerCase() === rarity))
       .filter((loan) => {
         if (!needle) return true;
         return `${loanName(loan)} ${loan.team || loan.card?.player?.team || ""} ${loan.position || loan.card?.player?.position || ""} ${lenderClubName(loan)}`.toLowerCase().includes(needle);
@@ -229,7 +235,7 @@ export default function NativeMarketPage() {
         if (sort === "high") return loanTotal(b) - loanTotal(a);
         return Number(b.official_total_points || b.card?.player?.totalPoints || 0) - Number(a.official_total_points || a.card?.player?.totalPoints || 0) || loanTotal(a) - loanTotal(b);
       });
-  }, [loans, rarity, search, sort]);
+  }, [loans, rarity, search, sort, policy]);
 
   const buyMutation = useMutation({
     mutationFn: async (card: PlayerCardWithPlayer) => {
@@ -290,7 +296,7 @@ export default function NativeMarketPage() {
       </section>
 
       <div className="-mx-3 mt-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none]">
-        {rarities.map((item) => <button key={item} onClick={() => setRarity(item)} className={`shrink-0 rounded-full border px-3 py-2 text-[10px] font-black uppercase tracking-[.11em] ${rarity === item ? "border-cyan-300/45 bg-cyan-300/10 text-cyan-100" : "border-white/8 bg-white/[.03] text-slate-500"}`}>{item}</button>)}
+        {activeRarities.map((item) => <button key={item} onClick={() => setRarity(item)} className={`shrink-0 rounded-full border px-3 py-2 text-[10px] font-black uppercase tracking-[.11em] ${rarity === item ? "border-cyan-300/45 bg-cyan-300/10 text-cyan-100" : "border-white/8 bg-white/[.03] text-slate-500"}`}>{item}</button>)}
       </div>
 
       <div className="mt-3 flex items-center justify-between gap-2 px-1">

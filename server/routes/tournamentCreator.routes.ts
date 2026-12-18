@@ -1,3 +1,4 @@
+import { assertRarityEnabled } from "../services/rarityAvailability.js";
 import type { Express } from "express";
 import { sql } from "drizzle-orm";
 import { db } from "../db.js";
@@ -177,6 +178,7 @@ export function registerTournamentCreatorRoutes(app: Express, deps: RegisterTour
       if (!Number.isInteger(competitionId) || competitionId <= 0) return res.status(400).json({ message: "Valid tournament ID required" });
       const source = await getOwnedTournament(userId, competitionId);
       if (!source) return res.status(404).json({ message: "Tournament not found" });
+      await assertRarityEnabled(source.tier);
       const pin = String(source.visibility || "private") === "private" ? await generateUniquePin() : null;
       const result = await db.execute(sql`
         insert into app.competitions (

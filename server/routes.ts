@@ -1,3 +1,4 @@
+import { activeRarityFilter, assertRarityEnabled } from "./services/rarityAvailability.js";
 import {registerArenaAssistantRoutes} from "./routes/arenaAssistant.routes.js";
 import type { Express } from "express";
 import { type Server } from "http";
@@ -216,6 +217,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       const requestedStatus = String(req.body?.status || "open").toLowerCase();
       if (requestedStatus === "completed") return res.status(400).json({ message: "Use the settlement action to complete a tournament" });
       const tier = allowedTier(req.body?.tier);
+      await assertRarityEnabled(tier);
       const status = allowedStatus(requestedStatus);
       const entryFee = toMoney(req.body?.entryFee ?? getEntryFeeForRarity(tier));
       const maxEntries = Number(req.body?.maxEntries || 0) > 1 ? Number(req.body.maxEntries) : null;
@@ -311,6 +313,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     try {
       const status = String(req.query.status || "");
       const tier = String(req.query.tier || "");
+      const isActiveRarity = await activeRarityFilter();
       let competitions = await loadCompetitions();
       if (status) competitions = competitions.filter((c: any) => c.status === status);
       if (tier) competitions = competitions.filter((c: any) => c.tier === tier);
@@ -322,7 +325,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         const normalized = normalizeCompetitionRow({ ...comp, entryCount: entries.length });
         return { ...normalized, submissionClosesAt, entryOpen: comp.status === "open" && Date.now() < new Date(submissionClosesAt).getTime(), entries, entryCount: entries.length, winner: comp.status === "completed" && entries[0] ? { userId: entries[0].userId, userName: entries[0].userName, totalScore: Number(entries[0].totalScore || 0), prizeAmount: Number(entries[0].prizeAmount || 0), prizeCardId: entries[0].prizeCardId || null, tiebreak: entries[0].tiebreak || null } : null };
       }));
-      return res.json(rows);
+      return res.json(rows.filter(row => isActiveRarity(row.tier) || row.entryCount > 0 || ["completed", "cancelled"].includes(String(row.status))).map(row => ({ ...row, rarityPaused: !isActiveRarity(row.tier), entryOpen: isActiveRarity(row.tier) && row.entryOpen })));
     } catch (error: any) { console.error("Failed to fetch competitions:", error); return res.status(500).json({ message: "Failed to fetch tournaments" }); }
   });
 

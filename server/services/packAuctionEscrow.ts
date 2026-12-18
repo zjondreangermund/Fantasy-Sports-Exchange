@@ -1,3 +1,4 @@
+import { assertRaritiesEnabledInTransaction, activeRarityFilter } from "./rarityAvailability.js";
 import { sql } from "drizzle-orm";
 import { db } from "../db.js";
 
@@ -374,7 +375,8 @@ export async function listActivePackAuctions() {
     WHERE pa.status = 'live' AND pa.starts_at <= now() AND pa.ends_at > now()
     ORDER BY pa.ends_at ASC, pa.id DESC
   `);
-  return rowsOf(result);
+  const isActiveRarity = await activeRarityFilter();
+  return rowsOf(result).filter((row: any) => isActiveRarity(row.rarity) || Number(row.bidCount) > 0).map((row: any) => ({ ...row, rarityPaused: !isActiveRarity(row.rarity) }));
 }
 
 export async function createPackAuction(input: any) {
@@ -391,6 +393,7 @@ export async function createPackAuction(input: any) {
   if (buyNowPrice != null && buyNowPrice > 0 && buyNowPrice < startPrice) throw new Error("Buy-now price cannot be below the start price");
 
   return db.transaction(async (tx) => {
+    await assertRaritiesEnabledInTransaction(tx, [rarity]);
     const cards = rowsOf(await tx.execute(sql`
       SELECT pc.id
       FROM app.player_cards pc
@@ -451,6 +454,7 @@ export async function placePackAuctionBid(input: any) {
     if (new Date(auction.ends_at).getTime() <= Date.now()) throw new Error("Pack auction has ended");
     if (String(auction.seller_user_id) === bidderId) throw new Error("You cannot bid on your own pack auction");
 
+    await assertRaritiesEnabledInTransaction(tx, [auction.rarity]);
     const winningBid = await getWinningBid(tx, auctionId);
     const currentAmount = winningBid ? toMoney(winningBid.amount) : 0;
     const minimum = winningBid ? toMoney(currentAmount + Number(auction.min_increment || 1)) : toMoney(auction.start_price);
@@ -485,6 +489,7 @@ export async function buyPackAuctionNow(input: any) {
     const price = toMoney(auction.buy_now_price || 0);
     if (price <= 0) throw new Error("Buy now is not available");
 
+    await assertRaritiesEnabledInTransaction(tx, [auction.rarity]);
     await releaseAllHeld(tx, auctionId, "buy_now_replaced");
     const created = await createHeldBid(tx, auctionId, buyerId, price);
     const transfer = await transferPackCards(tx, auction, buyerId);
