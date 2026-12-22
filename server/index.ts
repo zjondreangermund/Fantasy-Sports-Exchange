@@ -105,6 +105,19 @@ app.use(securityOriginGuard);
 app.use(securityControlMiddleware);
 registerProductionResponseFilters(app);
 
+// FANTASY_ARENA_MAINTENANCE_MODE: pause player-facing API activity while wallet,
+// card and notification systems are being maintained. Data remains untouched.
+const FANTASY_ARENA_MAINTENANCE_MODE = process.env.FANTASY_ARENA_MAINTENANCE_MODE === "true";
+if (FANTASY_ARENA_MAINTENANCE_MODE) {
+  app.use("/api", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(503).json({
+      maintenance: true,
+      message: "Fantasy Arena is undergoing maintenance on wallets, cards, rewards and notifications. Your account and progress are safe. We will notify you when service resumes.",
+    });
+  });
+}
+
 async function ensurePlayerImageColumns() {
   if (!process.env.DATABASE_URL) return;
   const { pool } = await import("./db.js");
@@ -324,7 +337,8 @@ app.use((req, res, next) => {
   try { const result = await syncFplPremierLeaguePlayers(); console.log("FPL Premier League player sync complete:", result); } catch (error) { console.warn("Could not sync FPL Premier League players:", error); }
   await registerRoutes(httpServer, app);
   registerAdminInsightsRoutes(app, { requireAuth, isAdmin });
-  startApiFootballSyncScheduler();
+  if (!FANTASY_ARENA_MAINTENANCE_MODE) startApiFootballSyncScheduler();
+  else console.log("[maintenance] API-Football sync scheduler paused");
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => { const status = err.status || err.statusCode || 500; const message = err.message || "Internal Server Error"; console.error("Internal Server Error:", err); if (res.headersSent) return next(err); return res.status(status).json({ message }); });
   const builtClientIndex = path.resolve(process.cwd(), "dist", "public", "index.html"); const hasBuiltClient = fs.existsSync(builtClientIndex);
   if (process.env.NODE_ENV === "development" && !hasBuiltClient) { const { setupVite } = await import("./vite.js"); await setupVite(httpServer, app); } else { serveStatic(app); }
