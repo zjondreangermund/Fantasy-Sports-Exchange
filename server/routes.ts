@@ -343,7 +343,11 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   });
   app.get("/api/competitions/my-entries", requireAuth, async (req: any, res) => res.json(await storage.getUserCompetitions(req.authUserId)));
 
-  console.log("🚀 Starting automatic score update service...");
-  scoreUpdater.startAutoUpdates();
+  if (process.env.FANTASY_ARENA_MAINTENANCE_MODE !== "true") {
+    console.log("🚀 Starting automatic score update service...");
+    scoreUpdater.startAutoUpdates();
+  } else {
+    console.log("[maintenance] automatic score updates paused");
+  }
   return httpServer;
 }
