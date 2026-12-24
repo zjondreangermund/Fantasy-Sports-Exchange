@@ -38,7 +38,8 @@ export async function ensureOutageRecoverySchema(){
   await ready;
 }
 
-async function pendingWindows(executor:any,userId:string){
+async function pendingWindows(executor:any,userId:string,asOf?:Date){
+  const asOfValue=asOf?asOf.toISOString():null;
   // Calculate original scheduled windows. No arbitrary historical gifts: the
   // full weekly window must intersect the documented interruption interval.
   const result=await executor.execute(sql`
@@ -51,13 +52,15 @@ async function pendingWindows(executor:any,userId:string){
         GREATEST(0, ((${MINT_RECOVERY_START}::date-a.first_day)/7)-1),
         GREATEST(0, ((${MINT_RECOVERY_END_EXCLUSIVE}::date-a.first_day)/7)+1)
       ) AS g(n)
+    ), clock AS (
+      SELECT (COALESCE(${asOfValue}::timestamptz,now()) AT TIME ZONE 'Africa/Windhoek')::date AS today
     )
     SELECT to_char(w.window_start,'YYYY-MM-DD') AS "windowStart"
-    FROM windows w
+    FROM windows w CROSS JOIN clock c
     WHERE w.window_start < ${MINT_RECOVERY_END_EXCLUSIVE}::date
       AND w.window_start + 7 > ${MINT_RECOVERY_START}::date
-      AND w.window_start + 7 <= (now() AT TIME ZONE 'Africa/Windhoek')::date
-      AND (now() AT TIME ZONE 'Africa/Windhoek')::date < ${MINT_RECOVERY_CLAIM_DEADLINE}::date
+      AND w.window_start + 7 <= c.today
+      AND c.today < ${MINT_RECOVERY_CLAIM_DEADLINE}::date
       AND NOT EXISTS(
         SELECT 1 FROM app.daily_login_rewards claimed
         WHERE claimed.user_id=${userId}
@@ -81,22 +84,22 @@ async function commonCount(executor:any,userId:string){
   return Number(result?.count||0);
 }
 
-export async function getOutageRecoveryStatus(userId:string){
+export async function getOutageRecoveryStatus(userId:string,asOf?:Date){
   await ensureOutageRecoverySchema();
-  const [windows,count]=await Promise.all([pendingWindows(db,userId),commonCount(db,userId)]);
+  const [windows,count]=await Promise.all([pendingWindows(db,userId,asOf),commonCount(db,userId)]);
   return {pendingWindows:windows,commonCount:count,cap:DAILY_LOGIN_COMMON_CARD_CAP,
     capReached:count>=DAILY_LOGIN_COMMON_CARD_CAP,
     claimDeadline:MINT_RECOVERY_CLAIM_DEADLINE,
     interruptionStart:MINT_RECOVERY_START,interruptionEndExclusive:MINT_RECOVERY_END_EXCLUSIVE};
 }
 
-export async function claimOutageWeeklyCard(userId:string,windowStart:string,replaceCardId?:number){
+export async function claimOutageWeeklyCard(userId:string,windowStart:string,replaceCardId?:number,asOf?:Date){
   if(!/^2026-11-\d{2}$/.test(windowStart))throw new Error("Invalid missed reward window");
   await ensureOutageRecoverySchema();
   return db.transaction(async tx=>{
     // Same per-account lock as normal weekly mint. Protect cap + double-clicks.
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`weekly-common:${userId}`}))`);
-    const available=await pendingWindows(tx,userId);
+    const available=await pendingWindows(tx,userId,asOf);
     if(!available.includes(windowStart)){
       const prior=rows(await tx.execute(sql`
         SELECT r.card_id AS "cardId",p.name AS "playerName"
