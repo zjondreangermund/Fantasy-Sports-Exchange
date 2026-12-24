@@ -159,28 +159,29 @@ try{
  assert.deepEqual((await pg.query("SELECT id FROM app.player_cards WHERE owner_id='impossible' ORDER BY id")).rows.map(c=>c.id),impossibleKeep);
  console.log('Impossible squad fallback verified: exact ten, normal-mode and protected-card enforcement, feasible-account denial, and explicit collection-only confirmation.');
  // Expired November rewards offer the same opt-in replacement at ten.
- await pg.exec("ALTER TABLE app.users ADD COLUMN is_banned boolean default false; INSERT INTO app.users VALUES('recovery',now()-interval '30 days',false)");
+ await pg.exec("ALTER TABLE app.users ADD COLUMN is_banned boolean default false; INSERT INTO app.users VALUES('recovery','2026-10-01T00:00:00Z',false)");
  for(let i=0;i<11;i++)await pg.query("INSERT INTO app.player_cards(player_id,owner_id,rarity,level,xp,for_sale) VALUES(5,'recovery','common',6,250,false)");
  const {getOutageRecoveryStatus,claimOutageWeeklyCard}=await import(path.join(temp,'server/services/weeklyRewardOutageRecovery.mjs'));
- const recoveryStatus=await getOutageRecoveryStatus('recovery');assert(recoveryStatus.pendingWindows.length>0);
+ const recoveryAsOf=new Date('2026-12-09T12:00:00+02:00');
+ const recoveryStatus=await getOutageRecoveryStatus('recovery',recoveryAsOf);assert(recoveryStatus.pendingWindows.length>0);
  const recoveryWindow=recoveryStatus.pendingWindows[0];
- await assert.rejects(claimOutageWeeklyCard('recovery',recoveryWindow),/Choose your 10/);
+ await assert.rejects(claimOutageWeeklyCard('recovery',recoveryWindow,undefined,recoveryAsOf),/Choose your 10/);
  const recoverySources=(await pg.query("SELECT id FROM app.player_cards WHERE owner_id='recovery' ORDER BY id")).rows.map(c=>c.id);
  await pg.query('UPDATE app.player_cards SET owner_id=null WHERE id=$1',[recoverySources[10]]);
- await assert.rejects(claimOutageWeeklyCard('recovery',recoveryWindow),/Select a Common card/);
- await assert.rejects(claimOutageWeeklyCard('recovery',recoveryWindow,issuedId),/unlisted Common/);
+ await assert.rejects(claimOutageWeeklyCard('recovery',recoveryWindow,undefined,recoveryAsOf),/Select a Common card/);
+ await assert.rejects(claimOutageWeeklyCard('recovery',recoveryWindow,issuedId,recoveryAsOf),/unlisted Common/);
  await pg.query('INSERT INTO app.card_locks VALUES($1,null)',[recoverySources[0]]);
- await assert.rejects(claimOutageWeeklyCard('recovery',recoveryWindow,recoverySources[0]),/protected use/);
+ await assert.rejects(claimOutageWeeklyCard('recovery',recoveryWindow,recoverySources[0],recoveryAsOf),/protected use/);
  await pg.exec('DELETE FROM app.card_locks');
  const recoveryRoster=bootstrap;bootstrap=null;
- await assert.rejects(claimOutageWeeklyCard('recovery',recoveryWindow,recoverySources[0]),/No card was minted/);bootstrap=recoveryRoster;
+ await assert.rejects(claimOutageWeeklyCard('recovery',recoveryWindow,recoverySources[0],recoveryAsOf),/No card was minted/);bootstrap=recoveryRoster;
  assert.equal((await pg.query("SELECT count(*)::int n FROM app.weekly_reward_recovery WHERE user_id='recovery'")).rows[0].n,0);
  assert.equal((await pg.query('SELECT owner_id FROM app.player_cards WHERE id=$1',[recoverySources[0]])).rows[0].owner_id,'recovery');
- const recovered=await claimOutageWeeklyCard('recovery',recoveryWindow,recoverySources[0]);assert.equal(recovered.claimed,true);
+ const recovered=await claimOutageWeeklyCard('recovery',recoveryWindow,recoverySources[0],recoveryAsOf);assert.equal(recovered.claimed,true);
  const recoveredCard=(await pg.query('SELECT pc.rarity,pc.level,pc.xp,p.position FROM app.player_cards pc JOIN app.players p ON p.id=pc.player_id WHERE pc.id=$1',[recovered.cardId])).rows[0];
  assert.deepEqual(recoveredCard,{rarity:'common',level:6,xp:250,position:'GK'});
  assert.equal((await pg.query("SELECT count(*)::int n FROM app.player_cards WHERE owner_id='recovery'")).rows[0].n,10);
- const recoveredAgain=await claimOutageWeeklyCard('recovery',recoveryWindow,recoverySources[1]);assert.equal(recoveredAgain.alreadyClaimed,true);assert.equal(recoveredAgain.cardId,recovered.cardId);
+ const recoveredAgain=await claimOutageWeeklyCard('recovery',recoveryWindow,recoverySources[1],recoveryAsOf);assert.equal(recoveredAgain.alreadyClaimed,true);assert.equal(recoveredAgain.cardId,recovered.cardId);
  assert.equal((await pg.query("SELECT count(*)::int n FROM app.daily_login_rewards WHERE user_id='recovery'")).rows[0].n,0);
  console.log('Missed weekly replacement tests passed: above-cap guidance, explicit selection, owned/unprotected card, rollback, same position/rarity/progression, cap ten and exact-window replay.');
  // Enforce acquisition limits only for Common; existing excess is not auto-burned.
