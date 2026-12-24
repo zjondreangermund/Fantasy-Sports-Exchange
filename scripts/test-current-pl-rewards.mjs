@@ -159,7 +159,7 @@ try{
  assert.deepEqual((await pg.query("SELECT id FROM app.player_cards WHERE owner_id='impossible' ORDER BY id")).rows.map(c=>c.id),impossibleKeep);
  console.log('Impossible squad fallback verified: exact ten, normal-mode and protected-card enforcement, feasible-account denial, and explicit collection-only confirmation.');
  // Expired November rewards offer the same opt-in replacement at ten.
- await pg.exec("ALTER TABLE app.users ADD COLUMN is_banned boolean default false; INSERT INTO app.users VALUES('recovery',now()-interval '30 days',false)");
+ await pg.exec("ALTER TABLE app.users ADD COLUMN is_banned boolean default false; INSERT INTO app.users VALUES('recovery','2026-10-01T00:00:00Z',false)");
  for(let i=0;i<11;i++)await pg.query("INSERT INTO app.player_cards(player_id,owner_id,rarity,level,xp,for_sale) VALUES(5,'recovery','common',6,250,false)");
  const {getOutageRecoveryStatus,claimOutageWeeklyCard}=await import(path.join(temp,'server/services/weeklyRewardOutageRecovery.mjs'));
  const recoveryAsOf=new Date('2026-12-09T12:00:00+02:00');
