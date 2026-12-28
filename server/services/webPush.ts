@@ -301,6 +301,7 @@ async function markDeliveryFailed(delivery: any, error: any) {
 let processingDeliveries = false;
 
 export async function processPendingWebPushDeliveries(limit = 25) {
+  if (process.env.FANTASY_ARENA_MAINTENANCE_MODE === "true") return { claimed: 0, sent: 0, failed: 0 };
   if (processingDeliveries) return { claimed: 0, sent: 0, failed: 0 };
   processingDeliveries = true;
   try {
