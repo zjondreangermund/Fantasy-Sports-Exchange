@@ -363,6 +363,7 @@ async function markDeliveryFailed(delivery: any, error: any) {
 let processingDeliveries = false;
 
 export async function processPendingNativePushDeliveries(limit = 25) {
+  if (process.env.FANTASY_ARENA_MAINTENANCE_MODE === "true") return { configured: Boolean(firebaseCredentials()), claimed: 0, sent: 0, failed: 0 };
   if (processingDeliveries) return { configured: Boolean(firebaseCredentials()), claimed: 0, sent: 0, failed: 0 };
   const credentials = firebaseCredentials();
   if (!credentials) return { configured: false, claimed: 0, sent: 0, failed: 0 };
