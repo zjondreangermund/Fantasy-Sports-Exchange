@@ -129,6 +129,8 @@ export async function createNotificationOnce(tx: any, input: {
   message: string;
   dedupeKey: string;
 }) {
+  // MAINTENANCE_NOTIFICATION_PAUSE_V1: preserve existing records; suppress all new inbox and push events.
+  if (process.env.FANTASY_ARENA_MAINTENANCE_MODE === "true") return null;
   const userId = String(input.userId || "").trim();
   const title = String(input.title || "").trim().slice(0, 240);
   const message = String(input.message || "").trim().slice(0, 4000);
