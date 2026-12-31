@@ -123,6 +123,26 @@ export default function AdminPage() {
   const [userDialogOpen, setUserDialogOpen] = useState(false);
   const [cardDialogOpen, setCardDialogOpen] = useState(false);
   const [workspacePanel, setWorkspacePanel] = useState<"transactions" | "withdrawals" | "backoffice" | "integrity" | "tournaments" | "referrals" | null>(null);
+  const [temporaryUniqueBusy, setTemporaryUniqueBusy] = useState(false);
+  const [temporaryUniqueResult, setTemporaryUniqueResult] = useState<string>("");
+  const grantTemporaryUnique = async () => {
+    if (!window.confirm("Grant one temporary UNIQUE test card to lbcplaya@gmail.com? The server will check eligibility and available UNIQUE supply.")) return;
+    setTemporaryUniqueBusy(true);
+    setTemporaryUniqueResult("");
+    try {
+      const response = await fetch("/api/admin/test-cards/temporary-unique", { method: "POST", credentials: "same-origin", headers: { Accept: "application/json" } });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload?.message || payload?.error || `Request failed (${response.status})`);
+      const card = payload?.card || payload;
+      setTemporaryUniqueResult(`Granted: ${card?.playerName || card?.name || "UNIQUE card"}${card?.team ? ` · ${card.team}` : ""}${card?.cardId || card?.id ? ` · #${card.cardId || card.id}` : ""}`);
+      await queryClient.invalidateQueries({ queryKey: ["/api/admin/users?limit=100"] });
+      await queryClient.invalidateQueries({ predicate: q => String(q.queryKey[0]).includes("/api/admin/users/") });
+    } catch (error) {
+      setTemporaryUniqueResult(`Not granted: ${error instanceof Error ? error.message : "Unknown error"}`);
+    } finally {
+      setTemporaryUniqueBusy(false);
+    }
+  };
 
   useEffect(() => {
     const nextSearch = userSearchInput.trim();
@@ -224,6 +244,7 @@ export default function AdminPage() {
             </div>
             <div className="flex flex-wrap gap-2">
               <Button onClick={refreshAll} className="bg-cyan-300 font-black text-slate-950"><RefreshCw className="mr-2 h-4 w-4" />Refresh</Button>
+              <Button onClick={grantTemporaryUnique} disabled={temporaryUniqueBusy} className="bg-violet-500 font-black text-white hover:bg-violet-400"><Gift className="mr-2 h-4 w-4" />{temporaryUniqueBusy ? "Granting…" : "Grant temporary UNIQUE"}</Button>
               <Link href="/marketplace"><Button variant="outline" className="border-white/15 bg-white/5 text-white"><ShoppingCart className="mr-2 h-4 w-4" />Marketplace</Button></Link>
               <Link href="/auctions"><Button variant="outline" className="border-white/15 bg-white/5 text-white"><Gavel className="mr-2 h-4 w-4" />Auctions</Button></Link>
             </div>
@@ -231,6 +252,7 @@ export default function AdminPage() {
         </section>
 
         <Gw4PromoAnalyticsCard />
+        {temporaryUniqueResult ? <div role="status" className="rounded-xl border border-violet-300/20 bg-violet-400/10 px-4 py-3 text-sm font-bold text-violet-100">{temporaryUniqueResult}</div> : null}
 
         <section className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
           {statsLoading
