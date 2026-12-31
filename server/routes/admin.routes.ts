@@ -732,8 +732,8 @@ export function registerAdminRoutes(app: Express, deps: RegisterAdminRoutesDeps)
             )
             and (select count(*) from app.player_cards pc where pc.player_id=p.id and pc.rarity::text='unique') < 10
           order by coalesce(p.total_points,0) desc, p.id asc
-          for update of p
           limit 30
+          for update of p
         \`));
         if (!candidates.length) throw new Error("No eligible UNIQUE card slot is available for this account");
         const player = candidates[0];
