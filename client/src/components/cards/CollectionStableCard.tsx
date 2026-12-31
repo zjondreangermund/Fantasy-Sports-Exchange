@@ -161,7 +161,7 @@ export default function CollectionStableCard({ player, selected = false, onClick
         <div style={{ position: "absolute", inset: 0, background: "radial-gradient(circle at 18% 22%, rgba(255,255,255,.42), transparent 14%), radial-gradient(circle at 80% 78%, rgba(255,255,255,.18), transparent 20%)", mixBlendMode: "screen", opacity: .78 }} />
         {rarity === "unique" ? <div style={{ position: "absolute", inset: 0, background: "linear-gradient(90deg, transparent, rgba(255,0,221,.18), rgba(255,255,255,.22), rgba(107,0,255,.16), transparent)", mixBlendMode: "color-dodge", opacity: .58 }} /> : null}
 
-        <div style={{ position: "absolute", left: 14 * scale, right: 14 * scale, top: 17 * scale, height: 122 * scale, borderRadius: 13 * scale, overflow: "hidden", background: "radial-gradient(circle at 50% 8%,rgba(255,255,255,.26),rgba(15,23,42,.62) 42%,rgba(2,6,23,.94))", border: "1px solid rgba(255,255,255,.54)", boxShadow: `inset 0 0 28px rgba(0,0,0,.64), 0 10px 18px rgba(0,0,0,.34), 0 0 20px ${palette.glow}` }}>
+        <div style={{ position: "absolute", left: 14 * scale, right: 14 * scale, top: 17 * scale, height: 136 * scale, borderRadius: 13 * scale, overflow: "hidden", background: "radial-gradient(circle at 50% 8%,rgba(255,255,255,.26),rgba(15,23,42,.62) 42%,rgba(2,6,23,.94))", border: "1px solid rgba(255,255,255,.54)", boxShadow: `inset 0 0 28px rgba(0,0,0,.64), 0 10px 18px rgba(0,0,0,.34), 0 0 20px ${palette.glow}` }}>
           <img src="/players/fallback.svg" alt="" aria-hidden="true" loading="eager" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain", objectPosition: "center top", display: "block", padding: `${18 * scale}px ${18 * scale}px 0`, filter: "saturate(.94) contrast(1.08) brightness(1.06)", transform: "scale(.78)" }} />
           <img src={image} alt={player.name} loading={compact ? "eager" : "lazy"} decoding="async" onError={() => { setImageIndex((previous) => Math.min(previous + 1, imageCandidates.length - 1)); }} style={{ position: "relative", width: "100%", height: "100%", objectFit: fallback ? "contain" : "cover", objectPosition: "center top", display: "block", padding: fallback ? `${18 * scale}px ${18 * scale}px 0` : 0, filter: fallback ? "saturate(.94) contrast(1.08) brightness(1.06)" : "saturate(1.12) contrast(1.10) brightness(1.05)", transform: fallback ? "scale(.78)" : "scale(.86)", opacity: 1, transition: compact ? "none" : "opacity .12s ease" }} />
           <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg,rgba(255,255,255,.16),transparent 36%,rgba(0,0,0,.34)), radial-gradient(circle at 50% 0%, rgba(255,255,255,.52), transparent 26%)" }} />
@@ -170,22 +170,25 @@ export default function CollectionStableCard({ player, selected = false, onClick
         <div style={{ position: "absolute", top: 13 * scale, left: 13 * scale, fontSize: 8 * scale, fontWeight: 950, lineHeight: 1.05, textShadow: "0 2px 5px rgba(0,0,0,.88)" }}>{serialText}</div>
         <div style={{ position: "absolute", top: 13 * scale, right: 13 * scale, fontSize: 8 * scale, fontWeight: 950, textAlign: "right", lineHeight: 1.05, textShadow: "0 2px 5px rgba(0,0,0,.88)" }}>{String(team).slice(0, 3).toUpperCase()}</div>
 
-        <div style={{ position: "absolute", left: "50%", top: 118 * scale, transform: "translateX(-50%)", borderRadius: 999, background: `linear-gradient(180deg, rgba(255,255,255,.26), rgba(0,0,0,.25)), ${palette.plate}`, border: "1px solid rgba(255,255,255,.48)", padding: `${3 * scale}px ${9 * scale}px`, fontSize: 7.5 * scale, fontWeight: 950, letterSpacing: ".14em", whiteSpace: "nowrap", color: palette.ink, textShadow: rarity === "common" ? "0 1px 1px rgba(255,255,255,.55)" : "0 2px 4px rgba(0,0,0,.65)", boxShadow: `0 0 18px ${palette.glow}, inset 0 1px 0 rgba(255,255,255,.35)` }}>{rarityLabel}</div>
+        <div style={{ position: "absolute", left: "50%", top: 143 * scale, transform: "translateX(-50%)", borderRadius: 999, background: `linear-gradient(180deg, rgba(255,255,255,.26), rgba(0,0,0,.25)), ${palette.plate}`, border: "1px solid rgba(255,255,255,.48)", padding: `${3 * scale}px ${9 * scale}px`, fontSize: 7.5 * scale, fontWeight: 950, letterSpacing: ".14em", whiteSpace: "nowrap", color: palette.ink, textShadow: rarity === "common" ? "0 1px 1px rgba(255,255,255,.55)" : "0 2px 4px rgba(0,0,0,.65)", boxShadow: `0 0 18px ${palette.glow}, inset 0 1px 0 rgba(255,255,255,.35)` }}>{rarityLabel}</div>
+
+        <div style={{ position: "absolute", left: 10 * scale, right: 10 * scale, top: 163 * scale, textAlign: "center", textShadow: "0 2px 5px rgba(0,0,0,.88)" }}>
+          <div style={{ fontSize: 11.5 * scale, lineHeight: 1.02, fontWeight: 1000, letterSpacing: ".035em", textTransform: "uppercase", color: "white", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", minHeight: 23 * scale }}>{nameOf(player)}</div>
+          <div style={{ marginTop: 3 * scale, fontSize: 7.2 * scale, lineHeight: 1.1, fontWeight: 850, letterSpacing: ".09em", textTransform: "uppercase", color: "rgba(255,255,255,.82)" }}>{player.position || "POSITION"}{team ? " • " + team : ""}</div>
+        </div>
+
+        <div style={{ position: "absolute", left: 12 * scale, right: 12 * scale, bottom: showStats ? 35 * scale : 10 * scale, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4 * scale, fontSize: 7 * scale, lineHeight: 1, fontWeight: 900, letterSpacing: ".04em", color: "rgba(255,255,255,.9)", textShadow: "0 2px 5px rgba(0,0,0,.9)" }}>
+          <span>{player.age ? "AGE " + player.age : ""}</span>
+          <span>{player.countryCode ? String(player.countryCode).toUpperCase() : ""}</span>
+        </div>
 
         {showStats ? (
-          <div style={{ position: "absolute", left: 11 * scale, right: 11 * scale, bottom: 33 * scale, padding: `${6 * scale}px ${7 * scale}px`, borderRadius: 12 * scale, background: "linear-gradient(180deg, rgba(2,6,23,.84), rgba(2,6,23,.60))", border: "1px solid rgba(255,255,255,.35)", boxShadow: `0 9px 18px rgba(0,0,0,.64), 0 0 16px ${palette.glow}, inset 0 1px 0 rgba(255,255,255,.21)`, textAlign: "center" }}>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 4 * scale }}>
-              <StatChip label="PTS" value={points} scale={scale} glow={palette.glow} />
-              <StatChip label="FORM" value={form} scale={scale} glow={palette.glow} />
-            </div>
-            <div style={{ marginTop: 4 * scale, fontSize: 7.4 * scale, fontWeight: 900, color: "rgba(255,255,255,.72)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", letterSpacing: ".07em" }}>{player.position || "N/A"} • {team}</div>
-            {showPrice && price > 0 ? <div style={{ marginTop: 2 * scale, fontSize: 7.6 * scale, fontWeight: 950, color: "#bbf7d0" }}>N${price.toFixed(2)}</div> : null}
+          <div style={{ position: "absolute", left: 11 * scale, right: 11 * scale, bottom: 7 * scale, display: "grid", gridTemplateColumns: showPrice && price > 0 ? "1fr 1fr 1.2fr" : "1fr 1fr", gap: 4 * scale, alignItems: "center" }}>
+            <StatChip label="PTS" value={points} scale={scale} glow={palette.glow} />
+            <StatChip label="FORM" value={form} scale={scale} glow={palette.glow} />
+            {showPrice && price > 0 ? <div style={{ fontSize: 7 * scale, fontWeight: 950, color: "#bbf7d0", textAlign: "center" }}>N$ {price.toFixed(0)}</div> : null}
           </div>
         ) : null}
-
-        <div style={{ position: "absolute", left: 9 * scale, right: 9 * scale, bottom: 7 * scale, minHeight: 24 * scale, display: "grid", placeItems: "center", borderRadius: 999, background: `linear-gradient(180deg, rgba(255,255,255,.20), rgba(0,0,0,.20)), ${palette.plate}`, border: "1px solid rgba(255,255,255,.44)", boxShadow: `0 0 20px ${palette.glow}, inset 0 1px 0 rgba(255,255,255,.36)` }}>
-          <div style={{ maxWidth: "94%", fontSize: 11.2 * scale, lineHeight: 1, fontWeight: 950, letterSpacing: ".03em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", color: palette.ink, textShadow: rarity === "common" ? "0 1px 1px rgba(255,255,255,.55)" : "0 3px 5px rgba(0,0,0,.74)" }}>{nameOf(player)}</div>
-        </div>
       </article>
     </button>
   );
