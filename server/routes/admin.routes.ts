@@ -706,51 +706,51 @@ export function registerAdminRoutes(app: Express, deps: RegisterAdminRoutesDeps)
     try {
       const email = "lbcplaya@gmail.com";
       const result = await db.transaction(async (tx: any) => {
-        const user = rowsOf(await tx.execute(sql\`
-          select id, email from app.users where lower(coalesce(email,''))=\${email} limit 1
-        \`))[0];
+        const user = rowsOf(await tx.execute(sql`
+          select id, email from app.users where lower(coalesce(email,''))=${email} limit 1
+        `))[0];
         if (!user) throw new Error("Target account was not found");
-        const prior = rowsOf(await tx.execute(sql\`
+        const prior = rowsOf(await tx.execute(sql`
           select pc.id, pc.serial_id as "serialId", p.name as "playerName"
           from app.player_cards pc join app.players p on p.id=pc.player_id
-          where pc.owner_id=\${String(user.id)} and pc.serial_id like 'TEMP-UNIQUE-TEST-%'
+          where pc.owner_id=${String(user.id)} and pc.serial_id like 'TEMP-UNIQUE-TEST-%'
           order by pc.id desc limit 1
-        \`))[0];
+        `))[0];
         if (prior) return { alreadyGranted: true, cardId: Number(prior.id), serialId: prior.serialId, playerName: prior.playerName };
 
         const eligibleIds = await currentPremierLeagueMintIds(tx);
         if (!eligibleIds.length) throw new Error("No verified current Premier League players are eligible right now");
-        const candidates = rowsOf(await tx.execute(sql\`
+        const candidates = rowsOf(await tx.execute(sql`
           select p.id, p.name, p.team, p.position::text as position,
             coalesce(p.total_points,0)::int as "totalPoints",
             (select count(*)::int from app.player_cards pc where pc.player_id=p.id and pc.rarity::text='unique') as "uniqueSupplyUsed"
           from app.players p
-          where p.id = any(\${eligibleIds}::int[])
+          where p.id = any(${eligibleIds}::int[])
             and not exists (
               select 1 from app.player_cards owned
-              where owned.owner_id=\${String(user.id)} and owned.player_id=p.id and owned.rarity::text='unique'
+              where owned.owner_id=${String(user.id)} and owned.player_id=p.id and owned.rarity::text='unique'
             )
             and (select count(*) from app.player_cards pc where pc.player_id=p.id and pc.rarity::text='unique') < 10
           order by coalesce(p.total_points,0) desc, p.id asc
           limit 30
           for update of p
-        \`));
+        `));
         if (!candidates.length) throw new Error("No eligible UNIQUE card slot is available for this account");
         const player = candidates[0];
         const serialNumber = Number(player.uniqueSupplyUsed || 0) + 1;
-        const serialId = \`TEMP-UNIQUE-TEST-\${Date.now()}\`;
-        const inserted = rowsOf(await tx.execute(sql\`
+        const serialId = `TEMP-UNIQUE-TEST-${Date.now()}`;
+        const inserted = rowsOf(await tx.execute(sql`
           insert into app.player_cards
             (player_id, owner_id, rarity, serial_id, serial_number, max_supply, level, xp, for_sale, price)
-          values (\${Number(player.id)}, \${String(user.id)}, 'unique', \${serialId}, \${serialNumber}, 10, 1, 0, false, 0)
+          values (${Number(player.id)}, ${String(user.id)}, 'unique', ${serialId}, ${serialNumber}, 10, 1, 0, false, 0)
           returning id
-        \`))[0];
+        `))[0];
         if (!inserted?.id) throw new Error("Temporary UNIQUE card insert did not return a card ID");
-        await tx.execute(sql\`
+        await tx.execute(sql`
           insert into app.audit_logs (user_id, action, meta)
-          values (\${String(user.id)}, 'admin.test_card.temporary_granted',
-            \${JSON.stringify({ cardId: Number(inserted.id), serialId, rarity: "unique", temporary: true, email })}::jsonb)
-        \`);
+          values (${String(user.id)}, 'admin.test_card.temporary_granted',
+            ${JSON.stringify({ cardId: Number(inserted.id), serialId, rarity: "unique", temporary: true, email })}::jsonb)
+        `);
         return { alreadyGranted: false, cardId: Number(inserted.id), serialId, playerName: player.name, team: player.team, position: player.position };
       });
       return res.status(result.alreadyGranted ? 200 : 201).json({ ok: true, ...result, temporary: true });
@@ -765,28 +765,28 @@ export function registerAdminRoutes(app: Express, deps: RegisterAdminRoutesDeps)
       const cardId = Number(req.params.cardId);
       if (!Number.isSafeInteger(cardId) || cardId <= 0) return res.status(400).json({ ok: false, message: "Invalid card ID" });
       const result = await db.transaction(async (tx: any) => {
-        const card = rowsOf(await tx.execute(sql\`
+        const card = rowsOf(await tx.execute(sql`
           select id, owner_id as "ownerId", serial_id as "serialId"
-          from app.player_cards where id=\${cardId} for update
-        \`))[0];
+          from app.player_cards where id=${cardId} for update
+        `))[0];
         if (!card || !String(card.serialId || "").startsWith("TEMP-UNIQUE-TEST-")) {
           throw new Error("Card is not a marked temporary UNIQUE test card");
         }
-        const grant = rowsOf(await tx.execute(sql\`
+        const grant = rowsOf(await tx.execute(sql`
           select id from app.audit_logs
-          where user_id=\${String(card.ownerId)}
+          where user_id=${String(card.ownerId)}
             and action='admin.test_card.temporary_granted'
-            and meta->>'cardId'=\${String(cardId)}
+            and meta->>'cardId'=${String(cardId)}
             and meta->>'temporary'='true'
           limit 1
-        \`))[0];
+        `))[0];
         if (!grant) throw new Error("Temporary grant audit record not found; card was not changed");
-        await tx.execute(sql\`delete from app.player_cards where id=\${cardId} and owner_id=\${String(card.ownerId)}\`);
-        await tx.execute(sql\`
+        await tx.execute(sql`delete from app.player_cards where id=${cardId} and owner_id=${String(card.ownerId)}`);
+        await tx.execute(sql`
           insert into app.audit_logs (user_id, action, meta)
-          values (\${String(card.ownerId)}, 'admin.test_card.temporary_revoked',
-            \${JSON.stringify({ cardId, serialId: card.serialId, temporary: true })}::jsonb)
-        \`);
+          values (${String(card.ownerId)}, 'admin.test_card.temporary_revoked',
+            ${JSON.stringify({ cardId, serialId: card.serialId, temporary: true })}::jsonb)
+        `);
         return { cardId, removed: true };
       });
       return res.json({ ok: true, ...result });
