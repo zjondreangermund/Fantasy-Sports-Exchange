@@ -128,27 +128,6 @@ function FeaturedCardFace({
   imageUrl: string;
   onImageError: () => void;
 }) {
-  const [isTouchDevice, setIsTouchDevice] = useState(false);
-  const [isFlipped, setIsFlipped] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    const media = window.matchMedia("(hover: none), (pointer: coarse)");
-    const update = () => setIsTouchDevice(Boolean(media.matches));
-
-    update();
-    media.addEventListener("change", update);
-
-    return () => media.removeEventListener("change", update);
-  }, []);
-
-  useEffect(() => {
-    if (!isTouchDevice && isFlipped) {
-      setIsFlipped(false);
-    }
-  }, [isTouchDevice, isFlipped]);
-
   const loosePlayer = (card.player || {}) as any;
   const rarity = String(card.rarity || "common").toLowerCase();
   const edgeColor = rarityEdgeColor(rarity);
@@ -195,30 +174,8 @@ function FeaturedCardFace({
           : "0 0 14px rgba(255,255,255,0.14)";
 
   return (
-    <div className="absolute inset-0 z-10 [perspective:1200px]">
-      <div
-        className="group/card h-full w-full"
-        role={isTouchDevice ? "button" : undefined}
-        tabIndex={isTouchDevice ? 0 : undefined}
-        aria-label={isTouchDevice ? "Flip featured card" : undefined}
-        onClick={isTouchDevice ? () => setIsFlipped((prev) => !prev) : undefined}
-        onKeyDown={
-          isTouchDevice
-            ? (e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  setIsFlipped((prev) => !prev);
-                }
-              }
-            : undefined
-        }
-      >
-        <div
-          className={[
-            "relative h-full w-full transition-transform duration-700 [transform-style:preserve-3d]",
-            isTouchDevice ? (isFlipped ? "[transform:rotateY(180deg)]" : "") : "group-hover/card:[transform:rotateY(180deg)]",
-          ].join(" ")}
-        >
+    <div className="absolute inset-0 z-10">
+      <div className="relative h-full w-full">
           <div
             className={[
               "absolute inset-0 overflow-hidden rounded-[20px] border-2 bg-[#111] [backface-visibility:hidden]",
@@ -260,29 +217,11 @@ function FeaturedCardFace({
                 <div className="font-normal"><b className="mr-1 text-white">{sho}</b>SHO</div>
                 <div className="font-normal"><b className="mr-1 text-white">{def}</b>DEF</div>
               </div>
-              {isTouchDevice && (
-                <p className="mt-3 text-[10px] uppercase tracking-[0.16em] text-white/60">
-                  Tap For {isFlipped ? "Front" : "Stats"}
-                </p>
-              )}
             </div>
           </div>
 
-          <div className="absolute inset-0 rounded-[20px] border border-white/15 bg-[#1a1a1a] p-8 text-white [backface-visibility:hidden] [transform:rotateY(180deg)]">
-            <h2 className="text-xl font-black uppercase tracking-[0.1em]">Season Summary</h2>
-            <div className="mt-4 space-y-3 text-sm">
-              <div className="flex justify-between border-b border-zinc-700 pb-2"><span>Appearances</span><span>{appearances}</span></div>
-              <div className="flex justify-between border-b border-zinc-700 pb-2"><span>Goals Scored</span><span>{goals}</span></div>
-              <div className="flex justify-between border-b border-zinc-700 pb-2"><span>Distance Run</span><span>{distance} km</span></div>
-              <div className="flex justify-between border-b border-zinc-700 pb-2"><span>Club</span><span>{club}</span></div>
-              <div className="flex justify-between border-b border-zinc-700 pb-2"><span>Position</span><span>{position}</span></div>
-              <div className="flex justify-between border-b border-zinc-700 pb-2"><span>PAS / PHY</span><span>{pas} / {phy}</span></div>
-            </div>
-            <p className="mt-10 text-center text-[10px] text-zinc-500 uppercase tracking-[0.14em]">{String(rarity).toUpperCase()} ITEM #{card.serialNumber || 1}</p>
-          </div>
         </div>
       </div>
-    </div>
   );
 }
 
