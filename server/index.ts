@@ -130,7 +130,8 @@ async function isMaintenanceAdmin(req: any): Promise<boolean> {
 }
 if (FANTASY_ARENA_MAINTENANCE_MODE) {
   app.use("/api", async (req: any, res, next) => {
-    if (FANTASY_ARENA_AUTH_PATHS.has(req.path)) return next();
+    const requestPath = String(req.originalUrl || req.path).split("?")[0];
+    if (FANTASY_ARENA_AUTH_PATHS.has(requestPath)) return next();
     if (await isMaintenanceAdmin(req)) return next();
     res.setHeader("Cache-Control", "no-store");
     return res.status(503).json({
