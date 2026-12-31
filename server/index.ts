@@ -105,15 +105,37 @@ app.use(securityOriginGuard);
 app.use(securityControlMiddleware);
 registerProductionResponseFilters(app);
 
-// FANTASY_ARENA_MAINTENANCE_MODE: pause player-facing API activity while wallet,
-// card and notification systems are being maintained. Data remains untouched.
+// FANTASY_ARENA_MAINTENANCE_MODE: public access remains paused while admins can
+// sign in and inspect the platform. Non-admin API and page access stays blocked.
 const FANTASY_ARENA_MAINTENANCE_MODE = process.env.FANTASY_ARENA_MAINTENANCE_MODE === "true";
+const FANTASY_ARENA_AUTH_PATHS = new Set([
+  "/api/login", "/api/auth/google", "/api/auth/google/callback",
+  "/api/auth/user", "/api/auth/web/complete", "/api/auth/native/complete",
+  "/api/logout", "/api/auth/logout",
+]);
+async function isMaintenanceAdmin(req: any): Promise<boolean> {
+  const userId = String(req.authUserId || req.user?.claims?.sub || req.user?.id || "");
+  if (!userId) return false;
+  const adminIds = String(process.env.ADMIN_USER_IDS || "").split(",").map(value => value.trim()).filter(Boolean);
+  const adminEmails = String(process.env.ADMIN_EMAILS || "lbcplaya@gmail.com,zjondreangermund@gmail.com")
+    .split(",").map(value => value.trim().toLowerCase()).filter(Boolean);
+  let email = String(req.user?.email || req.user?.claims?.email || "").trim().toLowerCase();
+  if (!email) {
+    try {
+      const { storage } = await import("./storage.js");
+      email = String((await storage.getUser(userId))?.email || "").trim().toLowerCase();
+    } catch {}
+  }
+  return adminIds.includes(userId) || Boolean(email && adminEmails.includes(email));
+}
 if (FANTASY_ARENA_MAINTENANCE_MODE) {
-  app.use("/api", (_req, res) => {
+  app.use("/api", async (req: any, res, next) => {
+    if (FANTASY_ARENA_AUTH_PATHS.has(req.path)) return next();
+    if (await isMaintenanceAdmin(req)) return next();
     res.setHeader("Cache-Control", "no-store");
     return res.status(503).json({
       maintenance: true,
-      message: "Fantasy Arena is undergoing maintenance on wallets, cards, rewards and notifications. Your account and progress are safe. We will notify you when service resumes.",
+      message: "Fantasy Arena is undergoing maintenance. Public access is paused; your account and progress are safe.",
     });
   });
 }
@@ -340,6 +362,19 @@ app.use((req, res, next) => {
   if (!FANTASY_ARENA_MAINTENANCE_MODE) startApiFootballSyncScheduler();
   else console.log("[maintenance] API-Football sync scheduler paused");
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => { const status = err.status || err.statusCode || 500; const message = err.message || "Internal Server Error"; console.error("Internal Server Error:", err); if (res.headersSent) return next(err); return res.status(status).json({ message }); });
+  if (FANTASY_ARENA_MAINTENANCE_MODE) {
+    // Keep the full application available only to authenticated administrators.
+    // Everyone else receives the standalone maintenance page, including deep links.
+    app.use(async (req: any, res, next) => {
+      if (req.method !== "GET" || !req.accepts("html")) return next();
+      if (req.path.startsWith("/api/") || req.path.startsWith("/assets/") ||
+          req.path.startsWith("/brand/") || req.path.startsWith("/images/") ||
+          req.path.startsWith("/icons/") || /\.(?:js|css|png|jpe?g|webp|svg|ico|woff2?|ttf|json|webmanifest)$/i.test(req.path)) return next();
+      if (await isMaintenanceAdmin(req)) return next();
+      res.setHeader("Cache-Control", "no-store");
+      return res.sendFile(path.resolve(process.cwd(), "dist", "public", "maintenance.html"));
+    });
+  }
   const builtClientIndex = path.resolve(process.cwd(), "dist", "public", "index.html"); const hasBuiltClient = fs.existsSync(builtClientIndex);
   if (process.env.NODE_ENV === "development" && !hasBuiltClient) { const { setupVite } = await import("./vite.js"); await setupVite(httpServer, app); } else { serveStatic(app); }
   const port = parseInt(process.env.PORT || "5000", 10); httpServer.listen({ port, host: "0.0.0.0", reusePort: true }, () => log(`serving on port ${port}`));
